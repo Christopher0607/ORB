@@ -73,6 +73,7 @@ class CombineOutcome:
     winning_days: int
     consistency_ratio: float     # best_day / total_profit
     blocked_by_consistency: bool  # hit the target but the 50% rule held it back
+    dll_hits: int = 0            # days the daily limit was touched (lockout or fatal)
 
 
 def simulate_combine(days: list[DaySummary], rules: PropFirmRules, contracts: int,
@@ -94,7 +95,7 @@ def simulate_combine(days: list[DaySummary], rules: PropFirmRules, contracts: in
     """
     n = len(days)
     if start >= n:
-        return CombineOutcome(False, True, "no_data", 0, 0.0, 0.0, 0.0, 0, 0.0, False)
+        return CombineOutcome(False, True, "no_data", 0, 0.0, 0.0, 0.0, 0, 0.0, False, 0)
 
     balance = 0.0            # profit relative to the starting balance
     peak = 0.0               # high-water mark of equity, same units
@@ -103,6 +104,7 @@ def simulate_combine(days: list[DaySummary], rules: PropFirmRules, contracts: in
     winning_days = 0
     peak_profit = 0.0
     blocked = False
+    dll_hits = 0
 
     limit = rules.max_loss_limit
     dll = rules.daily_loss_limit if rules.rta_enabled else None
@@ -116,10 +118,11 @@ def simulate_combine(days: list[DaySummary], rules: PropFirmRules, contracts: in
         # --- daily loss limit, evaluated on the intraday path -------------
         dll_triggered = dll is not None and day_low <= -dll
         if dll_triggered:
+            dll_hits += 1
             if dll_action == "fail":
                 return CombineOutcome(False, True, "dll", i - start + 1, balance,
                                       peak_profit, best_day, winning_days,
-                                      _ratio(best_day, balance), blocked)
+                                      _ratio(best_day, balance), blocked, dll_hits)
             # Locked out: the day ends at the limit.
             day_final = -dll
             day_low = max(day_low, -dll)
@@ -129,11 +132,11 @@ def simulate_combine(days: list[DaySummary], rules: PropFirmRules, contracts: in
         if balance + day_low <= mll_floor:
             return CombineOutcome(False, True, "mll", i - start + 1, balance,
                                   peak_profit, best_day, winning_days,
-                                  _ratio(best_day, balance), blocked)
+                                  _ratio(best_day, balance), blocked, dll_hits)
         if rules.trailing_basis == "intraday_unrealized" and day_mdd >= limit:
             return CombineOutcome(False, True, "mll", i - start + 1, balance,
                                   peak_profit, best_day, winning_days,
-                                  _ratio(best_day, balance), blocked)
+                                  _ratio(best_day, balance), blocked, dll_hits)
 
         # --- settle the day ----------------------------------------------
         balance += day_final
@@ -163,13 +166,13 @@ def simulate_combine(days: list[DaySummary], rules: PropFirmRules, contracts: in
             days_ok = winning_days >= rules.min_winning_days
             if consistency_ok and days_ok:
                 return CombineOutcome(True, False, None, i - start + 1, balance,
-                                      peak_profit, best_day, winning_days, ratio, blocked)
+                                      peak_profit, best_day, winning_days, ratio, blocked, dll_hits)
             if not consistency_ok:
                 blocked = True   # target met but the 50% rule is holding us back
 
     return CombineOutcome(False, False, None, min(n - start, max_days), balance,
                           peak_profit, best_day, winning_days,
-                          _ratio(best_day, balance), blocked)
+                          _ratio(best_day, balance), blocked, dll_hits)
 
 
 def _ratio(best_day: float, total: float) -> float:

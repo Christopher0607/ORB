@@ -22,8 +22,13 @@ from orb.montecarlo import null_pass_rate, simulate, size_sweep  # noqa: E402
 from orb.propfirm import summarise  # noqa: E402
 from orb.strategies import build  # noqa: E402
 
-BEST = dict(ema_period=8, signal_bar_minutes=5, direction_mode="long",
-            stop_atr=0.75, max_hold_minutes=None)
+# The configuration that survives walk-forward: the rule exactly as specified
+# (EMA12 against the first five-minute bar, both directions, six-hour hold)
+# with the only tuned parameter being the stop, which walk-forward selection
+# converges on at 1.0 x ATR14 from 2023 onward. The wider 180-configuration
+# search scores better in sample and much worse out of it.
+BEST = dict(ema_period=12, signal_bar_minutes=5, direction_mode="both",
+            stop_atr=1.0, max_hold_minutes=360)
 
 
 def main() -> int:
@@ -56,7 +61,10 @@ def main() -> int:
     print(f"\n=== contract-size sweep ({a.runs//2} runs each) ===")
     sweep = size_sweep(days, [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50],
                        runs=max(1000, a.runs // 2))
-    print((sweep * 100).round(1).to_string())
+    shown = sweep.copy()
+    pct = [c for c in shown.columns if c != "median_days"]
+    shown[pct] = (shown[pct] * 100).round(1)
+    print(shown.round(1).to_string())
     best_n = int(sweep["pass_rate"].idxmax())
     print(f"\noptimal size: {best_n} MNQ  ->  {100*sweep.loc[best_n,'pass_rate']:.1f}% pass")
 

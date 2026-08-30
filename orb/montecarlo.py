@@ -28,6 +28,7 @@ class McResult:
     p25_days: float
     p75_days: float
     mean_profit: float
+    dll_touch_rate: float
     days: np.ndarray
 
 
@@ -55,6 +56,7 @@ def simulate(days: list[DaySummary], rules: PropFirmRules = TOPSTEP_50K,
     blocked = np.zeros(runs, dtype=bool)
     used = np.zeros(runs, dtype=float)
     profit = np.zeros(runs, dtype=float)
+    dll_touch = np.zeros(runs, dtype=bool)
 
     for k in range(runs):
         path = block_bootstrap(days, max_days, block, rng)
@@ -67,6 +69,7 @@ def simulate(days: list[DaySummary], rules: PropFirmRules = TOPSTEP_50K,
         blocked[k] = o.blocked_by_consistency
         used[k] = o.days_used
         profit[k] = o.profit
+        dll_touch[k] = o.dll_hits > 0
 
     p = float(passed.mean())
     se = float(np.sqrt(max(p * (1 - p), 1e-12) / runs))
@@ -79,7 +82,8 @@ def simulate(days: list[DaySummary], rules: PropFirmRules = TOPSTEP_50K,
         median_days=float(np.median(pd_)) if len(pd_) else float("nan"),
         p25_days=float(np.percentile(pd_, 25)) if len(pd_) else float("nan"),
         p75_days=float(np.percentile(pd_, 75)) if len(pd_) else float("nan"),
-        mean_profit=float(profit.mean()), days=pd_,
+        mean_profit=float(profit.mean()),
+        dll_touch_rate=float(dll_touch.mean()), days=pd_,
     )
 
 
@@ -93,6 +97,7 @@ def size_sweep(days: list[DaySummary], sizes, rules: PropFirmRules = TOPSTEP_50K
                      "ci_lo": r.pass_ci[0], "ci_hi": r.pass_ci[1],
                      "mll_rate": r.mll_rate, "dll_rate": r.dll_rate,
                      "timeout_rate": r.timeout_rate, "blocked_rate": r.blocked_rate,
+                     "dll_touch_rate": r.dll_touch_rate,
                      "median_days": r.median_days})
     return pd.DataFrame(rows).set_index("contracts")
 

@@ -137,7 +137,12 @@ def expected_funded_value(days: list[DaySummary], contracts: int,
     outs = [simulate_funded(days, contracts, fa, rta, rng, block) for _ in range(runs)]
     w = np.array([o["withdrawn"] for o in outs])
     d = np.array([o["days"] for o in outs])
-    return {"mean_withdrawn": float(w.mean()), "median_withdrawn": float(np.median(w)),
+    # Withdrawals are heavy-tailed, so the mean is noisy; report its standard
+    # error so that differences between contract sizes are not over-read.
+    se = float(w.std(ddof=1) / np.sqrt(len(w))) if len(w) > 1 else float("nan")
+    return {"mean_withdrawn": float(w.mean()), "se": se,
+            "ci_lo": float(w.mean() - 1.96 * se), "ci_hi": float(w.mean() + 1.96 * se),
+            "median_withdrawn": float(np.median(w)),
             "p10": float(np.percentile(w, 10)), "p90": float(np.percentile(w, 90)),
             "prob_any_payout": float((w > 0).mean()), "mean_days": float(d.mean())}
 

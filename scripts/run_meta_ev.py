@@ -23,8 +23,13 @@ from orb.montecarlo import simulate  # noqa: E402
 from orb.propfirm import summarise  # noqa: E402
 from orb.strategies import build  # noqa: E402
 
-BEST = dict(ema_period=8, signal_bar_minutes=5, direction_mode="long",
-            stop_atr=0.75, max_hold_minutes=None)
+# The configuration that survives walk-forward: the rule exactly as specified
+# (EMA12 against the first five-minute bar, both directions, six-hour hold)
+# with the only tuned parameter being the stop, which walk-forward selection
+# converges on at 1.0 x ATR14 from 2023 onward. The wider 180-configuration
+# search scores better in sample and much worse out of it.
+BEST = dict(ema_period=12, signal_bar_minutes=5, direction_mode="both",
+            stop_atr=1.0, max_hold_minutes=360)
 
 
 def main() -> int:
@@ -83,20 +88,34 @@ def main() -> int:
     funded_df = pd.DataFrame(frows)
     print(funded_df.to_string(index=False))
 
-    print(f"\n=== end-to-end EV per account attempt ({a.contracts} MNQ) ===")
-    cost = expected_eval_cost(days, TOPSTEP_50K, a.contracts, runs=a.runs)
+    print("\n=== end-to-end EV by contract size and plan ===")
+    print("(cost falls with size because fewer months of subscription are paid,")
+    print(" so the EV-optimal size need not equal the pass-rate-optimal size)")
     ev_rows = []
-    for plan in (STANDARD, NO_ACTIVATION_FEE):
-        c = plan.total_cost(int(round(cost.months)), int(round(cost.paid_resets)))
-        for cap in (1_500.0, 2_500.0, 5_000.0):
-            f = expected_funded_value(days, a.contracts,
-                                      FundedAssumptions(payout_cap=cap), True,
-                                      runs=a.runs)
-            ev_rows.append({"plan": plan.label, "payout_cap": cap,
-                            "cost": round(c), "E[withdrawn]": round(f["mean_withdrawn"]),
-                            "EV": round(f["mean_withdrawn"] - c)})
+    for n in (1, 2, 3, 4, 5, 6, 8, 10):
+        mc = simulate(days, TOPSTEP_50K, contracts=n, runs=max(1500, a.runs))
+        cost = expected_eval_cost(days, TOPSTEP_50K, n, runs=a.runs)
+        f = expected_funded_value(days, n, FundedAssumptions(), True, runs=a.runs)
+        row = {"contracts": n, "pass%": round(100 * mc.pass_rate, 1),
+               "medDays": mc.median_days, "months": round(cost.months, 1),
+               "E[withdrawn]": round(f["mean_withdrawn"]),
+               "+/-95%": round(1.96 * f["se"])}
+        for plan in (STANDARD, NO_ACTIVATION_FEE):
+            c = plan.total_cost(int(round(cost.months)), int(round(cost.paid_resets)))
+            row[f"{plan.label}_cost"] = round(c)
+            row[f"{plan.label}_EV"] = round(f["mean_withdrawn"] - c)
+        ev_rows.append(row)
     ev_df = pd.DataFrame(ev_rows)
     print(ev_df.to_string(index=False))
+    ev_df["best_EV"] = ev_df[["Standard_EV", "No Activation Fee_EV"]].max(axis=1)
+    top = ev_df.loc[ev_df["best_EV"].idxmax()]
+    # Anything within one interval width of the top is statistically tied.
+    tied = ev_df[ev_df["best_EV"] >= top["best_EV"] - 1.96 * top["+/-95%"] / 1.96 - top["+/-95%"]]
+    print(f"\nhighest point estimate: {int(top['contracts'])} MNQ "
+          f"(EV ${int(top['best_EV']):,}), but sizes "
+          f"{sorted(int(c) for c in tied['contracts'])} are within noise of it -- "
+          f"the payout distribution is heavy-tailed and these differences are "
+          f"not statistically separable.")
 
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     costs_df.to_csv(f"{a.out}_costs.csv", index=False)
