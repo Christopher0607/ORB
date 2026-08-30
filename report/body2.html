@@ -1,0 +1,165 @@
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">结构性张力</span></div>
+    <h2>赚钱最多的形态，最不适合 prop 规则</h2>
+    <p class="lede">利润全在右尾，而一致性规则恰好惩罚右尾。</p>
+  </div>
+
+  <figure>
+    <p class="fig-title">利润集中度</p>
+    <p class="fig-sub">2,748 个交易日里只有 371 天是盈利的；把这 371 天按盈利从大到小排序，累计占毛利的比例</p>
+    <div class="chart-scroll"><div id="c-conc"></div></div>
+    <figcaption>两个都要看：最赚的 10 天只占<strong>毛利</strong>的 14.6%，
+      但因为亏损日吃掉了绝大部分毛利，这 10 天占了<strong>净利的 61.2%</strong> ——
+      而一致性规则管的正是净利。偏度 9.9。所以模拟中有 <strong>20% 的运行「达到了 $3,000
+      但被一致性规则卡住」</strong>，只能继续交易把比例摊薄。</figcaption>
+  </figure>
+
+  <div class="col">
+    <p>只有 13.5% 的交易日赚钱，而这些盈利日里最好的 10 天又占掉净利的六成 ——
+      利润是被少数几天扛起来的。这是这类策略的固有代价，不是可以调掉的 bug。我测过所有明显的解法 ——
+      固定止盈会直接杀死边缘（2×ATR 和 4×ATR 止盈都让策略转负，ORB 上的 1R 止盈也是），
+      因为利润本来就在右尾。<strong>把右尾砍掉，就没有利润了。</strong></p>
+    <p>实际操作上的应对：达到目标之后如果被一致性卡住，就<strong>减小手数继续交易</strong>，
+      让总盈利慢慢涨上去把比例摊薄，而不是再赌一把大的。</p>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">账户怎么死的</span></div>
+    <h2>日亏上限从来没被触发过</h2>
+    <p class="lede">所以 Responsible Trading Advantage 是白送的，应该开。</p>
+    <p>这个策略每天最多一笔，1×ATR 止损约 15 点 ≈ $30/手。2 手时单日最大亏损约 $60，
+      离 $1,000 的日亏上限极远。我把 DLL 分别设成「锁仓」和「直接失败」跑了两遍，
+      通过率<strong>一模一样</strong>（46.1% vs 46.1%）—— 这条约束根本碰不到。</p>
+    <p>所以开启 RTA 只有好处：拿到双倍出金上限和 $10/月折扣，代价是一条永远不会触发的规则。</p>
+  </div>
+
+  <figure>
+    <p class="fig-title">失败原因构成</p>
+    <p class="fig-sub">随手数变化；「被一致性卡住」是叠加状态，不计入失败</p>
+    <div class="legend">
+      <span class="lg"><span class="sw" style="background:var(--s1)"></span>通过</span>
+      <span class="lg"><span class="sw" style="background:var(--s2)"></span>触发最大回撤爆仓</span>
+      <span class="lg"><span class="sw" style="background:var(--s4)"></span>250 天超时</span>
+    </div>
+    <div class="chart-scroll"><div id="c-out"></div></div>
+    <figcaption>1 手的主要死因是「走不到目标」，8 手以上几乎全是爆仓。
+      2 手是两种死法交叉的位置。</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">买哪个套餐</span></div>
+    <h2>Standard，而且不接近</h2>
+    <p class="lede">两个套餐的交易规则完全相同，只有费用不同。</p>
+    <p>解析解很干净：Standard 便宜的条件是
+      <span class="num">49(M+R) + 149 &lt; 85(M+R)</span>，即 <strong>M + R &gt; 4.14</strong>。</p>
+    <p>关键在于 <strong>M 是月数，不是尝试次数</strong>。一次尝试中位数要 102 个交易日 ≈ 5 个月，
+      2 手时期望 2.15 次尝试，加起来 <strong>12.3 个月</strong> —— 远远超过 4.14。
+      $149 的激活费被摊薄在十几个月的订阅里，根本不重要，月费差的 $36 才是主导项。</p>
+  </div>
+
+  <div class="col tw"><table>
+    <caption>端到端期望值（出金侧为假设，见下方保留）</caption>
+    <thead><tr><th>手数</th><th>通过率</th><th>中位天数</th><th>期望月数</th>
+      <th>Standard 成本</th><th>Standard EV</th><th>NoActFee EV</th></tr></thead>
+    <tbody id="t-ev"></tbody>
+  </table></div>
+
+  <div class="col">
+    <div class="note warn">
+      <p class="note-h">不要过度解读 EV 的排序</p>
+      <p>2 到 10 手的 EV 在统计上<strong>无法区分</strong>（95% 置信区间 ±$127 ~ ±$279，
+        出金分布是重尾的）。能确定的只有三件事：<strong>1 手明显最差</strong>；
+        <strong>EV 为正</strong>；<strong>Standard 在所有手数下都更便宜</strong>。
+        既然 EV 拉平，就按通过率和速度选手数 —— 也就是 2–3 手。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">压力测试</span></div>
+    <h2>什么会让它失效</h2>
+  </div>
+
+  <div class="col tw"><table>
+    <caption>滑点敏感性 —— 紧止损策略最怕的东西</caption>
+    <thead><tr><th>每边滑点</th><th>净利 @1 手</th><th>通过率 @2 手</th></tr></thead>
+    <tbody id="t-slip"></tbody>
+  </table></div>
+
+  <div class="col">
+    <p>即使滑到 3 tick 还有边缘，但通过率掉 10pp。<strong>执行质量直接换算成通过率</strong> ——
+      这是你唯一能靠努力改善的变量。</p>
+
+    <div class="note warn">
+      <p class="note-h">一条我无法从截图确认的规则</p>
+      <p>截图只写了「Max Loss Limit (One Rule) $2,000」，<strong>没说是按日终结算余额跟随，
+        还是按盘中未实现权益峰值跟随</strong>。两种都跑了：按日终 <span class="num">46.1%</span>，
+        按盘中 <span class="num">39.1%</span> —— <strong>差 7 个百分点</strong>。
+        请你按 Topstep 官方现行文档确认这一条。</p>
+    </div>
+  </div>
+
+  <div class="col tw"><table>
+    <caption>五个策略族横向对比（各自样本内最优，@3 手）</caption>
+    <thead><tr><th>策略族</th><th>最优通过率</th></tr></thead>
+    <tbody id="t-cross"></tbody>
+  </table></div>
+
+  <div class="col">
+    <p>你最初提的 ORB（开盘区间突破）只有 30.6%，明显不如你后来提的 EMA 开盘动量。
+      <strong>换策略这个决定本身，比调参数值钱得多。</strong></p>
+
+    <div class="tw"><table>
+      <caption>分年度表现（1 手 MNQ，固定配置）</caption>
+      <thead><tr><th>年份</th><th>笔数</th><th>净利</th><th>胜率</th></tr></thead>
+      <tbody id="t-year"></tbody>
+    </table></div>
+    <p>2016–2020 基本不赚钱，2022 之后每年都好。这可能是波动率环境变了，
+      也可能只是运气 —— <strong>8 年样本外、一个市场、一个策略族，不足以区分这两者。</strong></p>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">保留意见</span></div>
+    <h2>这份报告的边界</h2>
+    <ul>
+      <li><strong>出金阶段的数字是假设，不是事实。</strong> 考核阶段的规则全部来自你的截图；
+        但出金的 payout 上限、缓冲、提现间隔我无法确认，是参数化假设 + 敏感性扫描。
+        请把出金侧当情景分析。</li>
+      <li><strong>MLL 跟随口径未确认</strong>，两种差 7pp（见上）。</li>
+      <li><strong>2010–2012 数据被排除</strong>：每天只有 113–282 根 1 分钟 bar（完整应为 1,380），
+        在那种流动性上回测出来的成交价没有意义。2013–2015 也偏薄，只作参考不参与选参。</li>
+      <li><strong>「每个历史日开一次考核」的窗口高度重叠</strong>，点估计无偏但置信区间比独立样本
+        公式宽得多。所有区间估计都用区块自助重采样（保留连亏的自相关）。</li>
+      <li><strong>成交假设</strong>：按信号 bar 收盘价成交。真实挂单会有差异，滑点扫描是为此准备的。</li>
+      <li><strong>同一根 bar 内同时触及止损和止盈时判止损先成交</strong> —— 只有 OHLC 无法判定先后，
+        这个选择系统性压低结果，是有意为之。</li>
+      <li><strong>数据方标注的 11 个 degraded 日未剔除</strong>（代码里可以一键开启）。</li>
+    </ul>
+    <div class="note">
+      <p class="note-h">工程校验</p>
+      <p>引擎在三个回归锚点上与一份独立写的原型<strong>逐美元吻合</strong>；自实现的 EMA 与数据方
+        的 <span class="num">ema12</span> 在 989,313 根 bar 上<strong>逐位相同</strong>（最大绝对差 0.0）；
+        16 年里每个交易日都有 09:30 ET 那根 bar，零例外；49 项测试通过，
+        包含「把入场后的数据全部置为 NaN，信号必须不变」的无未来函数测试。</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="col">
+    <p>数据：Databento GLBX.MDP3 · NQ.v.0 成交量排序连续合约 · 2010-06-07 → 2026-08-28。
+      主样本 2016–2026，2,748 个交易日。</p>
+    <p>这是历史数据研究，不是投资建议。期货交易可能亏损超过本金。
+      Prop firm 规则会变，交易前请以官方现行文档为准。</p>
+  </div>
+</footer>
+</div>
+<div class="tip" id="tip"></div>

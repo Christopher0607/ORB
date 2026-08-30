@@ -1,0 +1,133 @@
+<div class="wrap">
+
+<header class="mast">
+  <div class="col">
+    <p class="eyebrow">NQ 期货 · 16.2 年 · Databento GLBX.MDP3</p>
+    <h1>纽约开盘那根 5 分钟 bar，<em>能不能过 Topstep</em></h1>
+    <p class="dek">你提的规则是：开盘第一根 5 分钟 K 收在 EMA12 之上做多、之下做空，最多持 6 小时。
+    加上一个 1×ATR 止损之后，它在 Topstep 50K 考核里的样本外通过率是 <strong>38.6%</strong>
+    —— 而一个完全没有边缘的策略是 <strong>19.5%</strong>。</p>
+    <p class="byline"><span>4,806,377 根 1 分钟 bar</span><span>2,748 个交易日</span>
+      <span>2016–2026 主样本</span><span>走向前测 2019–2026</span></p>
+  </div>
+
+  <div class="col verdict">
+    <div class="verdict-top">
+      <p class="verdict-label">结论</p>
+      <p class="verdict-line">可以做，但要用<strong>最简单</strong>的版本、<strong>2 手</strong> MNQ、买
+        <strong>Standard</strong> 套餐 —— 并且接受这是一门<strong>概率生意</strong>，不是稳赚。</p>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><p class="kpi-k">样本外通过率</p>
+        <div class="kpi-v tint">38.6%</div><p class="kpi-s">零边缘对照 19.5%</p></div>
+      <div class="kpi"><p class="kpi-k">真实边缘</p>
+        <div class="kpi-v">+19.1<span style="font-size:16px">pp</span></div><p class="kpi-s">约等于把概率翻倍</p></div>
+      <div class="kpi"><p class="kpi-k">中位通过时间</p>
+        <div class="kpi-v">52<span style="font-size:16px"> 天</span></div><p class="kpi-s">约 2.5 个月</p></div>
+      <div class="kpi"><p class="kpi-k">单账户 EV</p>
+        <div class="kpi-v tint">+$3.0k</div><p class="kpi-s">出金侧基于假设</p></div>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">策略</span></div>
+    <h2>规则本身没被我改动</h2>
+    <p class="lede">我只加了一样东西：止损。其余全是你说的。</p>
+    <p>信号取纽约时间 09:30–09:35 那根 5 分钟 bar。它收在 EMA12 之上就做多，之下就做空，
+      按收盘价（09:35）入场，最多持有 6 小时。EMA12 跑在 <strong>24 小时连续序列</strong>上，
+      不是只用 RTH —— 这一条很关键，RTH-only 的 EMA 是另一个数，会给出不同信号而且不会报错。</p>
+    <p>唯一的改动是加一个 <strong>1×ATR14 的止损</strong>。这不是拟合出来的：走向前测从 2023 年起
+      每一年都独立选中了它。加止损之后最大回撤从 −$7,275 降到 −$2,040，而这正是
+      prop 账户唯一真正致命的东西。</p>
+    <div class="note">
+      <p class="note-h">一个反直觉的事实</p>
+      <p>这个配置的<strong>胜率只有 13.5%</strong>，86% 的交易被止损扫掉。它靠的是剩下 13.5% 的
+        大赢单 —— 平均是亏单的 8.4 倍。看起来很难受，但对 prop 账户来说这是<strong>好事</strong>：
+        每天最多亏一个止损，账户几乎不可能在单日爆掉。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">核心问题</span></div>
+    <h2>手数不是越大越好，也不是越小越好</h2>
+    <p class="lede">Combine 是一个首达概率问题：先摸到 +$3,000，还是先从峰值回撤 $2,000。</p>
+    <p>加手数会同时放大漂移和噪声，但<strong>噪声按 √N 增长而两条障碍线是固定的</strong>，
+      所以存在一个最优手数。1 手太慢 —— 59% 的模拟在 250 天内没走到目标；
+      50 手太快死 —— 93% 爆仓。中间有个明确的峰。</p>
+  </div>
+
+  <figure>
+    <p class="fig-title">通过率随手数的变化</p>
+    <p class="fig-sub">每条曲线 5,000 次区块自助重采样；样本外曲线来自只调止损的走向前测</p>
+    <div class="legend">
+      <span class="lg"><span class="sw line" style="background:var(--s1)"></span>样本内通过率</span>
+      <span class="lg"><span class="sw line" style="background:var(--s3)"></span>样本外通过率</span>
+      <span class="lg" style="color:var(--s4)"><span class="sw dash"></span><span style="color:var(--ink-2)">零边缘对照组</span></span>
+    </div>
+    <div class="chart-scroll"><div id="c-size"></div></div>
+    <figcaption>零边缘对照组把每日盈亏整体平移到期望为零，保留波动、偏度和盘中路径。
+      它之所以还能通过 13–20%，是因为障碍几何本身允许 —— 这就是为什么单看 38.6% 没有意义，
+      要看它和对照组的差。</figcaption>
+  </figure>
+
+  <div class="col">
+    <div class="tw"><table>
+      <caption>样本内完整扫描（2016–2026，10,000 次模拟）</caption>
+      <thead><tr><th>手数</th><th>通过率</th><th>爆仓</th><th>超时</th>
+        <th>被一致性卡住</th><th>中位天数</th></tr></thead>
+      <tbody id="t-size"></tbody>
+    </table></div>
+    <p><strong>2 手是通过率最优（45.6%），3 手把时间从 102 天砍到 64 天只损失 6pp。</strong>
+      如果你更在意速度，3 手是合理的取舍。</p>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">最重要的发现</span></div>
+    <h2>参数搜索会毁掉这个策略</h2>
+    <p class="lede">搜索空间越大，样本外越差。这不是小差别，是 15 个百分点。</p>
+    <p>我先按标准做法跑了 672 组参数网格，样本内最好的一组通过率 41.6%，最大回撤只有 −$1,677，
+      看起来非常漂亮。<strong>然后它在走向前测里塌了。</strong></p>
+  </div>
+
+  <figure>
+    <p class="fig-title">选参方式 → 样本外通过率</p>
+    <p class="fig-sub">同一个策略族、同一段样本外数据，只有"选参时看了多少组候选"不同</p>
+    <div class="chart-scroll"><div id="c-search"></div></div>
+    <figcaption>宽搜索反复选中「不设止损」的配置 —— 那些配置样本内利润高，样本外最大回撤 −$13,726。
+      按 MAR 选参比按通过率选参好，因为通过率本身是个更嘈杂的指标。</figcaption>
+  </figure>
+
+  <div class="col">
+    <div class="note warn">
+      <p class="note-h">给你的实际建议</p>
+      <p>不要去优化这个策略。<strong>照抄简单规则</strong>：EMA12、开盘第一根 5 分钟、多空都做、
+        持 6 小时、1×ATR 止损。你每多调一个参数，样本外的期望就低一点。</p>
+    </div>
+  </div>
+
+  <figure>
+    <p class="fig-title">权益曲线：样本内 vs 走向前测样本外</p>
+    <p class="fig-sub">1 手 MNQ，已扣 $1.20 手续费 + 每边 1 tick 滑点</p>
+    <div class="legend">
+      <span class="lg"><span class="sw line" style="background:var(--s1)"></span>样本内 2016–2026（固定配置）</span>
+      <span class="lg"><span class="sw line" style="background:var(--s3)"></span>样本外 2019–2026（逐年选止损）</span>
+    </div>
+    <div class="chart-scroll"><div id="c-eq"></div></div>
+    <figcaption>样本外曲线只用当年之前的数据选止损，是可以真实交易出来的那条。
+      2021–2022 有一段明显的横盘和回撤，这是这个策略正常的样子。</figcaption>
+  </figure>
+
+  <div class="col">
+    <div class="tw"><table>
+      <caption>走向前测逐年明细 —— 止损从 2023 年起稳定收敛到 1.0×ATR</caption>
+      <thead><tr><th>测试年</th><th>选中的止损</th><th>笔数</th><th>样本外盈亏</th><th>样本外最大回撤</th></tr></thead>
+      <tbody id="t-folds"></tbody>
+    </table></div>
+  </div>
+</section>

@@ -2,5 +2,8 @@ __pycache__/
 *.py[cod]
 .venv/
 data/cache/
-out/
 .pytest_cache/
+out/*.csv
+!out/report_data.json
+out/*.log
+out/report.html
