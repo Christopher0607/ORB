@@ -1,0 +1,139 @@
+<title>把策略接上 Topstep</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  color-scheme: light;
+  --ground:#F5F6F4; --surface:#FFFFFF; --surface-2:#EDEFEC;
+  --ink:#161C1A; --ink-2:#4E5A57; --ink-3:#7C8885;
+  --rule:#DDE2DF; --rule-2:#C9D1CD;
+  --s1:#00897B; --s2:#C2402F; --s3:#5B5BA6; --s4:#B8892B;
+  --s1-soft:rgba(0,137,123,.10); --s2-soft:rgba(194,64,47,.09);
+  --display:"Instrument Serif",'Songti SC','Noto Serif SC',Georgia,serif;
+  --body:"IBM Plex Sans",'PingFang SC','Hiragino Sans GB','Microsoft YaHei',system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --measure:70ch; --wide:1080px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --ground:#151A1E; --surface:#1B2126; --surface-2:#222A30;
+    --ink:#E7EBE9; --ink-2:#A8B4B1; --ink-3:#7C8A87;
+    --rule:#2A3238; --rule-2:#39434A;
+    --s1:#2FA898; --s2:#E0614B; --s3:#8B86D6; --s4:#AD8228;
+    --s1-soft:rgba(47,168,152,.14); --s2-soft:rgba(224,97,75,.13);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --ground:#151A1E; --surface:#1B2126; --surface-2:#222A30;
+  --ink:#E7EBE9; --ink-2:#A8B4B1; --ink-3:#7C8A87;
+  --rule:#2A3238; --rule-2:#39434A;
+  --s1:#2FA898; --s2:#E0614B; --s3:#8B86D6; --s4:#AD8228;
+  --s1-soft:rgba(47,168,152,.14); --s2-soft:rgba(224,97,75,.13);
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font-family:var(--body);
+  font-size:16px;line-height:1.68;-webkit-font-smoothing:antialiased}
+.wrap{max-width:var(--wide);margin:0 auto;padding:0 24px}
+.col{max-width:var(--measure);margin-inline:auto}
+h1,h2,h3{text-wrap:balance;margin:0}
+a{color:var(--s1)}
+:focus-visible{outline:2px solid var(--s1);outline-offset:3px;border-radius:3px}
+code{font-family:var(--mono);font-size:.88em;background:var(--surface-2);
+  padding:1px 5px;border-radius:3px}
+
+.mast{padding:68px 0 36px;border-bottom:1px solid var(--rule)}
+.eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--ink-3);margin:0 0 18px}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(38px,6vw,62px);
+  line-height:1.04;letter-spacing:-.015em}
+h1 em{font-style:italic;color:var(--s1)}
+.dek{margin:20px 0 0;font-size:18.5px;line-height:1.58;color:var(--ink-2);max-width:60ch}
+
+/* stop panel */
+.stops{margin:36px 0 0;display:grid;gap:14px}
+.stop{background:var(--surface);border:1px solid var(--rule);
+  border-left:3px solid var(--s2);border-radius:0 2px 2px 0;padding:18px 20px}
+.stop-h{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--s2);margin:0 0 8px}
+.stop p{margin:8px 0 0;font-size:15px}
+.stop p:first-of-type{margin-top:0}
+.quote{font-family:var(--display);font-size:19px;line-height:1.42;
+  color:var(--ink);margin:12px 0;padding-left:14px;border-left:2px solid var(--rule-2)}
+
+section{padding:52px 0 0}
+.shead{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}
+.snum{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--ink-3);
+  text-transform:uppercase;white-space:nowrap}
+h2{font-family:var(--display);font-weight:400;font-size:clamp(26px,3.4vw,34px);
+  line-height:1.16;letter-spacing:-.01em}
+h3{font-size:16px;font-weight:600;margin:26px 0 0}
+.lede{color:var(--ink-2);font-size:17px;margin:12px 0 0}
+p{margin:14px 0 0}
+strong{font-weight:600}
+
+/* steps */
+.steps{counter-reset:step;margin:28px 0 0;display:grid;gap:0}
+/* Grid items default to min-width:auto, so a wide <pre> inside a step pushes
+   the whole grid past the viewport even though the pre itself scrolls. */
+.steps>*,.stops>*{min-width:0}
+.step{position:relative;padding:24px 0 24px 58px;border-top:1px solid var(--rule)}
+.step:last-child{border-bottom:1px solid var(--rule)}
+.step::before{counter-increment:step;content:counter(step);
+  position:absolute;left:0;top:22px;width:34px;height:34px;border-radius:50%;
+  background:var(--s1);color:#fff;font-family:var(--mono);font-size:14px;
+  display:grid;place-items:center;font-weight:500}
+.step h3{margin:0 0 2px;font-size:18px}
+.step .sub{color:var(--ink-3);font-size:13.5px;font-family:var(--mono);margin:0}
+
+pre{max-width:100%;background:var(--surface);border:1px solid var(--rule);border-radius:3px;
+  padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:13px;
+  line-height:1.62;margin:16px 0 0}
+pre code{background:none;padding:0;font-size:inherit}
+.ok{color:var(--s1)}.bad{color:var(--s2)}
+
+figure{margin:32px 0 0;background:var(--surface);border:1px solid var(--rule);
+  border-radius:2px;padding:24px 22px 18px}
+figcaption{font-size:13.5px;color:var(--ink-3);margin-top:14px;line-height:1.55;
+  padding-top:13px;border-top:1px solid var(--rule)}
+svg{display:block;max-width:100%;height:auto;margin-inline:auto}
+
+.tw{overflow-x:auto;margin-top:22px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);
+  vertical-align:top}
+thead th{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink-3);font-weight:400;
+  border-bottom:1px solid var(--rule-2)}
+tbody tr:hover{background:var(--surface-2)}
+td.mono,th.mono{font-family:var(--mono);font-size:13px}
+caption{caption-side:top;text-align:left;font-size:13px;color:var(--ink-3);
+  padding-bottom:9px}
+
+.note{margin:26px 0 0;padding:17px 20px;background:var(--surface);
+  border-left:3px solid var(--s1);border-radius:0 2px 2px 0;font-size:15px}
+.note.warn{border-left-color:var(--s2)}
+.note.amber{border-left-color:var(--s4)}
+.note-h{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--ink-3);margin:0 0 8px}
+.note p{margin:8px 0 0}.note p:first-of-type{margin-top:0}
+
+ul,ol{margin:14px 0 0;padding-left:22px}
+li{margin:9px 0}
+li::marker{color:var(--ink-3)}
+.qs{counter-reset:q;list-style:none;padding-left:0}
+.qs li{position:relative;padding-left:36px;margin:16px 0}
+.qs li::before{counter-increment:q;content:"Q" counter(q);position:absolute;left:0;
+  top:2px;font-family:var(--mono);font-size:11px;color:var(--s1);font-weight:500}
+
+footer{margin-top:66px;padding:28px 0 56px;border-top:1px solid var(--rule);
+  font-size:12.5px;color:var(--ink-3)}
+footer p{margin:7px 0 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:640px){
+  .mast{padding-top:42px}
+  .step{padding-left:46px}
+  .step::before{width:28px;height:28px;font-size:12px}
+  figure{padding:16px 12px 12px}
+}
+</style>

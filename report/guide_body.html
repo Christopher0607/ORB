@@ -1,0 +1,351 @@
+<div class="wrap">
+
+<header class="mast">
+  <div class="col">
+    <p class="eyebrow">接入手册 · EMA 开盘动量 · Topstep 50K</p>
+    <h1>把策略接上 <em>Topstep</em></h1>
+    <p class="dek">从买 Combine 到本机机器人跑起来。先读下面三条 ——
+      每一条都是「照网上教程做会出事」的地方。</p>
+  </div>
+
+  <div class="col stops">
+    <div class="stop">
+      <p class="stop-h">一 · 网上主流的那套架构很可能违规</p>
+      <p>搜「TradingView Topstep 自动化」出来的基本都是
+        <strong>TradingView → PickMyTrade / AWS Lambda / VPS → Topstep</strong>。
+        但 Topstep 官方 API 文档写着：</p>
+      <p class="quote">所有交易活动必须源自你的个人设备。禁止使用 VPS、VPN 和远程服务器。<br>
+        你的服务器可以观察和记录，但<strong>不能交易</strong>。</p>
+      <p>那些中介是有商业动机推销的第三方，不是官方渠道。
+        <strong>下单进程必须跑在你自己的电脑上。</strong></p>
+    </div>
+    <div class="stop">
+      <p class="stop-h">二 · Pine 脚本装不进 TopstepX</p>
+      <p>TopstepX 内嵌的是<strong>授权的</strong> TradingView 图表控件 ——
+        不能连你的 TradingView 账号，也不支持第三方自定义指标。
+        所以这是<strong>双屏</strong>：<code>tradingview.com</code> 看图，本机机器人下单，
+        两者不直接通信。</p>
+    </div>
+    <div class="stop">
+      <p class="stop-h">三 · 拿到 Live Funded Account 那天必须关掉自动化</p>
+      <p><strong>Combine ✅ &nbsp;·&nbsp; Express Funded ✅ &nbsp;·&nbsp; Live Funded ❌</strong></p>
+      <p>拿到 LFA 之后继续跑机器人就是违规。把 <code>--live</code> 换成
+        <code>--dry-run</code>，改手动下单。</p>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">架构</span></div>
+    <h2>下单从哪里发出，止损放在哪里</h2>
+    <p class="lede">这张图要说的是两件事：TradingView <strong>没有</strong>连到执行路径上，
+      以及止损不在机器人手里。</p>
+  </div>
+
+  <figure>
+    <svg viewBox="0 0 820 470" role="img"
+         aria-label="合规架构：TradingView 只把图表和报警送到浏览器供人工监督，下单由本机的 run_live.py 直接发往 api.topstepx.com，止损作为服务端 bracket 驻留在 Topstep 一侧；从云服务器或 VPS 下单的路径是被禁止的。">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/>
+        </marker>
+        <marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" opacity="0.5"/>
+        </marker>
+      </defs>
+
+      <!-- 合规边界 -->
+      <rect x="252" y="34" width="330" height="286" rx="6" fill="none"
+            stroke="#00897B" stroke-width="1.5" stroke-dasharray="7 5"/>
+      <text x="266" y="55" font-size="12" font-family="ui-monospace,monospace"
+            fill="#00897B">你的电脑 · 唯一允许下单的地方</text>
+
+      <!-- TradingView 云端 -->
+      <rect x="24" y="112" width="176" height="86" rx="4" fill="none"
+            stroke="currentColor" stroke-width="1.2"/>
+      <text x="112" y="146" font-size="13.5" text-anchor="middle" fill="currentColor">tradingview.com</text>
+      <text x="112" y="168" font-size="11.5" text-anchor="middle" fill="currentColor" opacity=".62">Pine 面板</text>
+      <text x="112" y="185" font-size="11.5" text-anchor="middle" fill="currentColor" opacity=".62">报警</text>
+
+      <!-- 浏览器 -->
+      <rect x="278" y="76" width="278" height="84" rx="4" fill="none"
+            stroke="currentColor" stroke-width="1.2"/>
+      <text x="417" y="108" font-size="13.5" text-anchor="middle" fill="currentColor">浏览器 · 你在看</text>
+      <text x="417" y="130" font-size="11.5" text-anchor="middle" fill="currentColor" opacity=".62">信号 / 止损线 / 风控面板</text>
+
+      <!-- 机器人 -->
+      <rect x="278" y="216" width="278" height="84" rx="4" fill="none"
+            stroke="#00897B" stroke-width="2"/>
+      <text x="417" y="248" font-size="13.5" text-anchor="middle" fill="currentColor">run_live.py</text>
+      <text x="417" y="270" font-size="11.5" text-anchor="middle" fill="currentColor" opacity=".62">复用回测同一套信号代码</text>
+
+      <!-- Topstep -->
+      <rect x="634" y="216" width="164" height="84" rx="4" fill="none"
+            stroke="currentColor" stroke-width="1.2"/>
+      <text x="716" y="244" font-size="13" text-anchor="middle" fill="currentColor">api.topstepx.com</text>
+      <circle cx="660" cy="270" r="4" fill="#C2402F"/>
+      <text x="672" y="274" font-size="11.5" fill="#C2402F">服务端止损</text>
+
+      <!-- 箭头：TradingView -> 浏览器 -->
+      <line x1="200" y1="140" x2="272" y2="112" stroke="currentColor"
+            stroke-width="1.4" marker-end="url(#ah)"/>
+      <text x="234" y="112" font-size="11" text-anchor="middle" fill="currentColor" opacity=".7">图表</text>
+
+      <!-- 虚线：人工监督（信息经由人，不是 API） -->
+      <line x1="417" y1="160" x2="417" y2="210" stroke="currentColor"
+            stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+      <text x="430" y="190" font-size="11" fill="currentColor" opacity=".7">人工监督</text>
+
+      <!-- 机器人 -> API -->
+      <line x1="556" y1="248" x2="628" y2="248" stroke="#00897B"
+            stroke-width="2" marker-end="url(#ah)" color="#00897B"/>
+      <text x="592" y="238" font-size="11" text-anchor="middle" fill="#00897B">下单</text>
+
+      <!-- API -> 机器人（回传） -->
+      <line x1="628" y1="284" x2="560" y2="284" stroke="currentColor"
+            stroke-width="1.1" marker-end="url(#ahs)" opacity=".55"/>
+      <text x="594" y="302" font-size="10.5" text-anchor="middle" fill="currentColor" opacity=".55">持仓 / K线</text>
+
+      <!-- 禁止的路径：同一个终点，不同的起点 -->
+      <line x1="24" y1="368" x2="796" y2="368" stroke="currentColor"
+            stroke-width="1" opacity=".18"/>
+      <rect x="252" y="398" width="196" height="56" rx="4" fill="none"
+            stroke="#C2402F" stroke-width="1.2" stroke-dasharray="4 4" opacity=".85"/>
+      <text x="350" y="422" font-size="12.5" text-anchor="middle" fill="#C2402F">VPS / 云端 webhook</text>
+      <text x="350" y="441" font-size="10.5" text-anchor="middle" fill="#C2402F" opacity=".8">PickMyTrade、Lambda…</text>
+
+      <line x1="448" y1="426" x2="628" y2="426" stroke="#C2402F"
+            stroke-width="1.4" marker-end="url(#ah)" color="#C2402F" opacity=".7"/>
+      <line x1="510" y1="408" x2="566" y2="444" stroke="#C2402F" stroke-width="2.6"/>
+      <line x1="566" y1="408" x2="510" y2="444" stroke="#C2402F" stroke-width="2.6"/>
+      <text x="538" y="399" font-size="12" text-anchor="middle" fill="#C2402F">违规</text>
+
+      <rect x="634" y="398" width="164" height="56" rx="4" fill="none"
+            stroke="currentColor" stroke-width="1" opacity=".3"/>
+      <text x="716" y="424" font-size="12" text-anchor="middle" fill="currentColor"
+            opacity=".45">api.topstepx.com</text>
+      <text x="716" y="442" font-size="10.5" text-anchor="middle" fill="currentColor"
+            opacity=".45">（同一个终点）</text>
+    </svg>
+    <figcaption><strong>关键在于缺了哪根箭头</strong>：TradingView 到执行路径之间没有连线 ——
+      信息经由你的眼睛，不经由 API。红点表示止损<strong>驻留在 Topstep 服务端</strong>，
+      不由机器人维护，所以进程崩溃、断网、电脑休眠都不影响它。</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">步骤</span></div>
+    <h2>从零到跑起来</h2>
+
+    <div class="steps">
+      <div class="step">
+        <h3>买 $50K Trading Combine</h3>
+        <p class="sub">topstep.com · 约 $49/月</p>
+        <p>选 <strong>Standard（$49/月）</strong>，不要选 No Activation Fee（$85/月）。
+          临界点是「月数 + reset 次数 &gt; 4.14 时 Standard 更便宜」，
+          而这个策略一次尝试中位数 102 个交易日 ≈ 5 个月，2 手时期望 <strong>12.3 个月</strong>。</p>
+        <p><strong>Responsible Trading Advantage 打开。</strong> 它加一条 $1,000 日亏上限，
+          但我们每天最多一笔、2 手止损约 $60，这条<strong>永远碰不到</strong>；
+          换来的双倍出金上限是白给的。</p>
+      </div>
+
+      <div class="step">
+        <h3>订阅 TopstepX API 并取 key</h3>
+        <p class="sub">TopstepX → Settings → API · $29/月，用码 <code>topstep</code> 打五折到 $14.50</p>
+        <p>拿到后立刻存进环境变量，<strong>不要写进任何文件</strong>：</p>
+        <pre><code>export TOPSTEPX_USERNAME="你的用户名"
+export TOPSTEPX_API_KEY="你的key"</code></pre>
+      </div>
+
+      <div class="step">
+        <h3>配置 TradingView</h3>
+        <p class="sub">符号 NQ1! 或 MNQ1! · 周期 5 分钟 · <strong>完整电子盘时段</strong></p>
+        <p>把 <code>pine/ema_open_dashboard.pine</code> 贴进 Pine 编辑器，保存，添加到图表。
+          参数里手数设 2、每点美元设 2（MNQ）。</p>
+        <p><strong>怎么确认时段对了</strong>：看面板最后一行「时段检查」。
+          5 分钟图完整时段应该是 <strong>~276 根/天</strong>；显示 ~78 根就是 RTH-only，
+          图上会打红色警告。</p>
+        <div class="note warn">
+          <p class="note-h">这一步最容易错，而且错了不报错</p>
+          <p>EMA12 和 ATR14 跑在 24 小时连续序列上。RTH-only 的 EMA 是<strong>另一个数</strong>，
+            会给出不同信号，<strong>而且不会抛任何异常</strong>。机器人侧也有同样的检查
+            （当日 K 线 &lt; 150 根直接拒单）。</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <h3>本机安装</h3>
+        <p class="sub">你自己的电脑，不是 VPS</p>
+        <pre><code>git clone &lt;仓库&gt; &amp;&amp; cd ORB
+uv venv &amp;&amp; uv pip install -e ".[dev]"</code></pre>
+      </div>
+
+      <div class="step">
+        <h3>跑 replay 验证 —— 这一步不要跳</h3>
+        <p class="sub">用实盘代码路径跑历史数据，逐日对比回测</p>
+        <pre><code>uv run python scripts/run_live.py --replay</code></pre>
+        <p>必须看到：</p>
+        <pre><code>compared 2748 days
+  direction matches : 2,748 / 2,748
+  entry matches     : 2,748 / 2,748
+  stop distance     : 2,748 / 2,748
+  mismatches        : 0
+
+<span class="ok">PASS - the live signal path reproduces the backtest exactly</span></code></pre>
+        <p>有任何 mismatch 就<strong>不要往下走</strong>。</p>
+      </div>
+
+      <div class="step">
+        <h3>空跑两周</h3>
+        <p class="sub">09:30–09:40 ET 之间启动</p>
+        <pre><code>uv run python scripts/run_live.py --dry-run</code></pre>
+        <p>它会算信号、过闸门、打印「本来会下什么单」，但不发单。
+          每天拿它的输出和 TradingView 面板对一下，确认方向和止损价一致。</p>
+      </div>
+
+      <div class="step">
+        <h3>上真单</h3>
+        <p class="sub">会要求手打 <code>trade live</code> 确认</p>
+        <pre><code>uv run python scripts/run_live.py --live --contracts 2</code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">风控</span></div>
+    <h2>机器人在什么情况下会拒单</h2>
+    <p class="lede">每一条都是<strong>拒单</strong>，不是警告。能被绕过的闸门等于没有闸门。</p>
+
+    <div class="tw"><table>
+      <thead><tr><th>闸门</th><th>触发条件</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">kill switch</td><td>仓库根目录存在 <code>STOP</code> 文件</td></tr>
+        <tr><td class="mono">已有持仓</td><td>账户里已有仓位，拒绝叠仓</td></tr>
+        <tr><td class="mono">今日已交易</td><td>每天最多一笔</td></tr>
+        <tr><td class="mono">时钟偏差</td><td>超 30 秒 —— 信号定义在某一分钟上，晚了就是另一个价</td></tr>
+        <tr><td class="mono">时段检查</td><td>当日 K 线 &lt; 150 根，疑似 RTH-only，指标会算错</td></tr>
+        <tr><td class="mono">信号窗口</td><td>早于 09:34 ET 或晚于 09:37 ET</td></tr>
+        <tr><td class="mono"><strong>回撤缓冲</strong></td><td><strong>剩余缓冲 − 安全垫 &lt; 最坏亏损 → 自动减仓，减不下去就拒单</strong></td></tr>
+        <tr><td class="mono">日亏上限</td><td>同上，按 $1,000 减仓</td></tr>
+        <tr><td class="mono">手数上限</td><td>50 micro</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="note">
+      <p class="note-h">为什么风险按「剩余缓冲」算，而不是固定风险预算</p>
+      <p>回测发现这个策略<strong>不会死于单笔亏损</strong> ——
+        2 手最坏单日约 $60，离 $1,000 日亏上限极远。它死于<strong>连亏累积吃掉 $2,000 回撤额度</strong>。
+        所以真正该管的不是「这笔风险多大」，而是「这笔错了账户还活不活得下来」。</p>
+    </div>
+
+    <div class="note warn">
+      <p class="note-h">止损为什么必须挂在服务端</p>
+      <p>下单时用 <code>stopLossBracket</code> 把止损直接挂在 Topstep 服务器上，不由机器人维护。
+        <strong>机器人崩了、网断了、电脑睡了、Python 抛异常了 —— 止损都还在。</strong>
+        本地维护止损的方案在任何一次意外中都会裸奔。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">日常</span></div>
+    <h2>一天怎么过</h2>
+    <div class="tw"><table>
+      <thead><tr><th class="mono">时间 (ET)</th><th>做什么</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">09:25</td><td>启动机器人，确认打印的账户状态和剩余缓冲</td></tr>
+        <tr><td class="mono">09:35</td><td>信号计算 + 下单（带服务端止损）</td></tr>
+        <tr><td class="mono">盘中</td><td>机器人轮询持仓；止损在 Topstep 服务器上</td></tr>
+        <tr><td class="mono">15:35</td><td>定时平仓</td></tr>
+        <tr><td class="mono">收盘后</td><td>看 <code>out/live_audit.jsonl</code>，用 TopstepX 后台对当日盈亏</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>急停</strong>：在仓库根目录 <code>touch STOP</code>。机器人会停止开新仓并平掉现有仓。</p>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">排查</span></div>
+    <h2>出问题时看这里</h2>
+    <div class="tw"><table>
+      <thead><tr><th>症状</th><th>原因 / 处理</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">set TOPSTEPX_USERNAME…</td><td>环境变量没生效，重开终端</td></tr>
+        <tr><td class="mono">authentication returned no token</td><td>key 错了，或 API 订阅过期</td></tr>
+        <tr><td class="mono">no contract matched 'MNQ'</td><td>合约换月了，用 <code>--contract-id</code> 显式指定</td></tr>
+        <tr><td class="mono">MNQ is ambiguous</td><td>同上。脚本拒绝猜 —— 下错合约比不下单更糟</td></tr>
+        <tr><td class="mono">feed returned 78 bars…</td><td>数据源给的是 RTH，检查合约和 <code>live</code> 参数</td></tr>
+        <tr><td class="mono">too late: 09:41 ET</td><td>启动晚了。窗口是 09:34 + 3 分钟</td></tr>
+        <tr><td class="mono">drawdown buffer … safety margin</td><td>亏太多，账户快爆了。<strong>这是保护，不是 bug</strong></td></tr>
+        <tr><td class="mono bad">could not flatten</td><td><strong>立刻手动去 TopstepX 平仓。</strong>服务端止损还在，但别赌</td></tr>
+        <tr><td class="mono">面板显示「⚠ 仅 78 根」</td><td>图表时段错了，切完整电子盘</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">开跑前</span></div>
+    <h2>请向 Topstep 客服书面确认这五条</h2>
+    <p class="lede">规则会变，上面查到的是 2026 年 8 月的状态。
+      <strong>要邮件回复，不要电话口头。</strong></p>
+    <ol class="qs">
+      <li>我在自己的个人电脑上跑一个通过 TopstepX API 下单的程序，每个交易日最多一笔、
+        持仓约 6 小时 —— 这在 <strong>Trading Combine</strong> 和
+        <strong>Express Funded Account</strong> 上是否合规？</li>
+      <li>「所有交易活动必须源自个人设备」这条，家用宽带 + 本机进程是否满足？
+        如果我的电脑通过公司 VPN 上网会不会被判违规？</li>
+      <li>自动化订单是否需要按 <strong>CME Rule 575</strong> 打 <code>isAutomated</code> 标记？
+        这个标记是平台侧自动加，还是需要我在 API 请求里设置？</li>
+      <li><strong>Max Loss Limit ($2,000)</strong> 是按<strong>日终结算余额</strong>跟随，
+        还是按<strong>盘中未实现权益峰值</strong>跟随？
+        （这一条差 7 个百分点的通过率，官网截图没写）</li>
+      <li>拿到 <strong>Live Funded Account</strong> 之后，API 自动化是否必须完全停止？
+        保留只读的行情/持仓查询是否可以？</li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">局限</span></div>
+    <h2>这套东西还没做到的事</h2>
+    <ul>
+      <li><strong>从没在真实账户上跑过。</strong> <code>--replay</code> 只证明信号逻辑与回测
+        逐笔一致，<strong>不证明</strong>报单、成交、滑点在真实环境里的表现。先 dry-run 两周。</li>
+      <li><strong>出金阶段的规则我无法确认</strong> —— payout 上限、缓冲、提现间隔都是假设。</li>
+      <li><strong>MLL 跟随口径未确认</strong>，两种差 7 个百分点（见上面的 Q4）。</li>
+      <li><strong>当日盈亏是机器人估算的</strong>，以 TopstepX 后台为准。
+        <code>out/live_state.json</code> 可以手工修正。</li>
+      <li><strong>回测数据源与 TradingView 不同</strong>（Databento <code>NQ.v.0</code> vs
+        TradingView <code>NQ1!</code>），两边数字不会完全一样。</li>
+      <li><strong>策略本身就是概率生意</strong>：样本外通过率 38.6%，零边缘对照 19.5%。
+        一半以上的尝试会失败，这是设计之内的事，不是出了问题。</li>
+    </ul>
+    <div class="note amber">
+      <p class="note-h">对账用的预期值</p>
+      <p>Pine 回测版（1 手 MNQ，2016–2026）应该给出：净利约 <strong>$22,534</strong>、
+        最大回撤 <strong>−$2,040</strong>、PF <strong>1.312</strong>、胜率 <strong>13.5%</strong>、
+        <strong>2,748</strong> 笔。数据源不同，<strong>不要求逐笔相同</strong> ——
+        看方向和量级。如果 TradingView 上算出胜率 50% 或净利为负，是设置错了
+        （大概率是时段或周期）。</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="col">
+    <p>合规信息来自 Topstep 与 ProjectX 官方文档，查证于 2026 年 8 月。规则会变，以官方现行文档为准。</p>
+    <p>本文档不构成投资建议。期货交易可能亏损超过本金。</p>
+  </div>
+</footer>
+</div>
