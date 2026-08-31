@@ -150,11 +150,7 @@ def simulate_combine(days: list[DaySummary], rules: PropFirmRules, contracts: in
             peak = max(peak, balance, d.high * contracts + (balance - day_final))
         else:
             peak = max(peak, balance)
-        floor_candidate = peak - limit
-        if rules.mll_locks_at_start_balance:
-            # Once the limit reaches the starting balance it stops trailing.
-            floor_candidate = min(floor_candidate, 0.0)
-        mll_floor = max(mll_floor, floor_candidate)
+        mll_floor = trail_floor(mll_floor, peak, rules)
 
         # --- pass conditions ---------------------------------------------
         # Three separate gates. Keeping them separate matters for diagnosis:
@@ -173,6 +169,20 @@ def simulate_combine(days: list[DaySummary], rules: PropFirmRules, contracts: in
     return CombineOutcome(False, False, None, min(n - start, max_days), balance,
                           peak_profit, best_day, winning_days,
                           _ratio(best_day, balance), blocked, dll_hits)
+
+
+def trail_floor(current_floor: float, peak: float, rules: PropFirmRules) -> float:
+    """Advance the maximum-loss floor after a day settles.
+
+    Shared by the backtest and the live bot on purpose: if the two disagreed
+    about where the floor sits, the bot would be risking against a different
+    limit than the one that was measured.
+    """
+    candidate = peak - rules.max_loss_limit
+    if rules.mll_locks_at_start_balance:
+        # Once the limit reaches the starting balance it stops trailing.
+        candidate = min(candidate, 0.0)
+    return max(current_floor, candidate)
 
 
 def _ratio(best_day: float, total: float) -> float:

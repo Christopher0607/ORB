@@ -132,6 +132,36 @@ ORB 明显不如 EMA 开盘策略。**最初设想的 ORB 不是最优解。**
 
 ---
 
+## TradingView 可视化 + Topstep 自动接入
+
+`pine/` 和 `live/` 两个目录把回测结论变成能实际跑的东西。
+完整接入步骤见 **[docs/topstep-automation.md](docs/topstep-automation.md)**。
+
+| 文件 | 用途 |
+|---|---|
+| `pine/ema_open_dashboard.pine` | TradingView 实时面板：信号、止损线、6 小时时限，以及 **Topstep 风控面板**（MLL 剩余缓冲、一致性比例、日亏额度） |
+| `pine/ema_open_strategy.pine` | Pine 回测版，用来跟 Python 结果对账 |
+| `live/topstepx.py` | TopstepX (ProjectX) API 客户端 |
+| `live/session_live.py` | 实时 K 线 → `orb.data.Session`，**复用回测同一套信号代码** |
+| `live/guardrails.py` | 下单前的硬性风控闸门 |
+| `live/runner.py` | 主循环：算信号 → 过闸门 → 带服务端止损下单 → 定时平仓 |
+
+**三条必须知道的合规边界**（全部来自 Topstep 官方文档）：
+
+1. **禁止 VPS / 远程服务器下单** —— *「你的服务器可以观察和记录，但不能交易」*。
+   网上主流的「TradingView → 云端 webhook → Topstep」方案与这条冲突，本仓库不提供。
+2. **Pine 脚本装不进 TopstepX** —— 它内嵌的是授权 TradingView 控件，不支持第三方指标。必须双屏。
+3. **API 自动化在 Live Funded Account 上禁止**，Combine 和 Express Funded 允许。
+
+**最强的验证是 `--replay`**：用实盘代码路径跑历史数据，
+2,748 个交易日的方向、入场价、止损距离与回测**逐笔完全相同**。
+
+```bash
+uv run python scripts/run_live.py --replay     # 证明实盘信号 = 回测信号
+uv run python scripts/run_live.py --dry-run    # 空跑，不发单
+uv run python scripts/run_live.py --live       # 真下单（需手打确认）
+```
+
 ## 使用方法
 
 ```bash

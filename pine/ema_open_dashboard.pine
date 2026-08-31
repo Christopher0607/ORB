@@ -1,0 +1,299 @@
+//@version=6
+// =============================================================================
+// EMA 开盘动量 · Topstep 风控面板
+//
+// 规则（与 Python 回测逐笔一致）：
+//   信号   纽约时间 09:30 那根 5 分钟 bar，收在 EMA12 之上做多，之下做空
+//   入场   该 bar 的收盘价（09:35 ET）
+//   止损   入场价 ∓ 1.0 × ATR14，在信号 bar 上冻结，之后不再重算
+//   时限   入场后 6 小时平仓 = 15:35 ET（即 15:30 那根 5m bar 的收盘）
+//   频率   每天最多一笔
+//
+// ⚠ 必须用 5 分钟图，且图表必须是 23 小时完整时段（不能是 RTH-only）。
+//   EMA12 和 ATR14 跑在 24 小时连续序列上；RTH-only 的 EMA 是另一个数，
+//   会给出不同信号而且不会报错。脚本内置诊断，右上角会告诉你当前是哪种。
+// =============================================================================
+
+indicator("EMA 开盘动量 · Topstep 面板", overlay = true,
+     max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
+
+TZ = "America/New_York"
+
+// ---------- 输入 ----------
+g1 = "策略参数"
+emaLen    = input.int(12,  "EMA 周期",        group = g1, minval = 1)
+atrLen    = input.int(14,  "ATR 周期",        group = g1, minval = 1)
+stopMult  = input.float(1.0, "止损 = N × ATR", group = g1, minval = 0.1, step = 0.25)
+holdMin   = input.int(360, "最长持仓（分钟）", group = g1, minval = 5, step = 5)
+tradeLong = input.bool(true, "做多",           group = g1, inline = "dir")
+tradeShort= input.bool(true, "做空",           group = g1, inline = "dir")
+
+g2 = "账户与成本"
+contracts   = input.int(2,    "手数",              group = g2, minval = 1, maxval = 50)
+pointValue  = input.float(2.0,"每点美元（MNQ=2, NQ=20）", group = g2, minval = 0.01)
+commissionRT= input.float(1.20,"每手往返手续费 $", group = g2, minval = 0)
+slipTicks   = input.float(1.0,"每边滑点（tick）",  group = g2, minval = 0)
+
+g3 = "Topstep 50K 规则"
+trackFrom   = input.time(timestamp("2026-01-02T00:00:00"), "从这天开始统计", group = g3)
+profitTarget= input.float(3000, "利润目标 $",      group = g3)
+maxLossLimit= input.float(2000, "最大回撤 MLL $",  group = g3)
+dailyLossLim= input.float(1000, "日亏上限 $",      group = g3)
+consistPct  = input.float(0.50, "一致性上限",      group = g3, minval = 0.1, maxval = 1)
+showPanel   = input.bool(true, "显示风控面板",     group = g3)
+
+g4 = "显示"
+showLines  = input.bool(true, "画入场/止损线",  group = g4)
+showHist   = input.bool(true, "显示历史成交",   group = g4)
+
+// ---------- 指标（跑在图表的完整时段上）----------
+ema = ta.ema(close, emaLen)
+atr = ta.atr(atrLen)
+
+// ---------- 时间 ----------
+bh   = hour(time, TZ)
+bm   = minute(time, TZ)
+dnum = year(time, TZ) * 10000 + month(time, TZ) * 100 + dayofmonth(time, TZ)
+newDay = dnum != nz(dnum[1], dnum)
+
+// 入场后 holdMin 分钟的那根 bar：09:35 + 360 = 15:35，即 15:30 开的那根
+exitMinOfDay  = 9 * 60 + 30 + 5 + holdMin      // 15:35
+exitBarStart  = exitMinOfDay - 5               // 15:30
+minOfDay      = bh * 60 + bm
+
+isSignalBar = bh == 9  and bm == 30
+isExitBar   = minOfDay >= exitBarStart
+isRthClose  = minOfDay >= 15 * 60 + 55
+
+// ---------- 时段诊断：这张图是完整时段还是只有 RTH？----------
+var int barsToday    = 0
+var int barsPrevDay  = 0
+if newDay
+    barsPrevDay := barsToday
+    barsToday   := 1
+else
+    barsToday   += 1
+// 5 分钟图：完整时段 ≈ 276 根/天，RTH-only ≈ 78 根/天
+sessionOk = barsPrevDay == 0 or barsPrevDay > 150
+
+// ---------- 持仓状态 ----------
+var int   pos        = 0        // +1 多 / -1 空 / 0 空仓
+var float entryPx    = na
+var float stopPx     = na
+var float atrAtSig   = na
+var int   entryBar   = na
+var bool  tradedToday= false
+var float dayRealised= 0.0      // 今日已实现（美元，含成本）
+var float dayLowMark = 0.0      // 今日权益最低点（用于日亏上限判断）
+
+// ---------- 账户累计（Topstep 口径）----------
+var float cumClosed  = 0.0      // 起始日以来累计已实现
+var float peakBal    = 0.0      // 权益峰值（日终口径）
+var float mllFloor   = 0.0      // MLL 地板线，初始化在第一根 bar
+var float bestDay    = 0.0
+var int   winDays    = 0
+var int   tradeDays  = 0
+var bool  everBreached = false
+var float worstBuffer  = 1e12
+
+if barstate.isfirst
+    mllFloor := -maxLossLimit
+
+inWindow = time >= trackFrom
+
+// 每手往返总成本（手续费 + 两边滑点）
+costPerContract = commissionRT + slipTicks * 2 * syminfo.mintick * pointValue
+tradeCost = costPerContract * contracts
+
+// ---------- 换日：结算昨天，重置今天 ----------
+if newDay
+    if tradedToday and inWindow
+        cumClosed := cumClosed + dayRealised
+        bestDay   := math.max(bestDay, dayRealised)
+        tradeDays += 1
+        if dayRealised >= 200
+            winDays += 1
+        // MLL 按日终结算余额跟随，达到起始余额后锁定
+        peakBal  := math.max(peakBal, cumClosed)
+        mllFloor := math.max(mllFloor, math.min(peakBal - maxLossLimit, 0.0))
+    tradedToday := false
+    dayRealised := 0.0
+    dayLowMark  := 0.0
+
+// ---------- 开仓：信号 bar 收盘 ----------
+if isSignalBar and not tradedToday and pos == 0 and not na(ema) and not na(atr) and atr > 0
+    dir = close > ema ? 1 : close < ema ? -1 : 0
+    if (dir == 1 and tradeLong) or (dir == -1 and tradeShort)
+        pos      := dir
+        entryPx  := close
+        atrAtSig := atr
+        stopPx   := close - dir * stopMult * atr
+        entryBar := bar_index
+        tradedToday := true
+        alert('{"event":"entry","dir":' + str.tostring(dir) +
+              ',"price":' + str.tostring(close) +
+              ',"stop":' + str.tostring(stopPx) +
+              ',"atr":' + str.tostring(atr) +
+              ',"size":' + str.tostring(contracts) + '}', alert.freq_once_per_bar_close)
+
+// ---------- 平仓 ----------
+exitPx     = float(na)
+exitReason = ""
+if pos != 0 and bar_index > entryBar
+    stopHit = pos == 1 ? low <= stopPx : high >= stopPx
+    if stopHit
+        exitPx     := stopPx
+        exitReason := "止损"
+    else if isExitBar or isRthClose
+        exitPx     := close
+        exitReason := isExitBar ? "6小时时限" : "收盘"
+
+// 盘中浮动盈亏（美元）
+openPnl = pos != 0 and na(exitPx) ? (close - entryPx) * pos * pointValue * contracts - tradeCost : 0.0
+// 今日最差点：用于日亏上限
+curLow  = pos != 0 ? (pos == 1 ? (low - entryPx) : (entryPx - high)) * pointValue * contracts - tradeCost : 0.0
+if pos != 0
+    dayLowMark := math.min(dayLowMark, dayRealised + curLow)
+
+if not na(exitPx)
+    pnl = (exitPx - entryPx) * pos * pointValue * contracts - tradeCost
+    dayRealised := dayRealised + pnl
+    if showHist
+        label.new(bar_index, exitPx,
+             (pos == 1 ? "平多 " : "平空 ") + exitReason + "  $" + str.tostring(pnl, "#.0"),
+             style = label.style_label_up, size = size.tiny,
+             color = pnl >= 0 ? color.new(color.teal, 20) : color.new(color.maroon, 20),
+             textcolor = color.white)
+    // 报警不受显示开关影响
+    alert('{"event":"exit","reason":"' + exitReason +
+          '","price":' + str.tostring(exitPx) +
+          ',"pnl":' + str.tostring(pnl, "#.##") + '}', alert.freq_once_per_bar_close)
+    pos      := 0
+    entryPx  := na
+    stopPx   := na
+    entryBar := na
+
+// ---------- 绘图 ----------
+plot(ema, "EMA" + str.tostring(emaLen), color = color.new(#00897B, 0), linewidth = 2)
+
+bgcolor(isSignalBar ? color.new(#00897B, 88) : na, title = "信号 bar")
+bgcolor(pos != 0 and minOfDay >= exitBarStart - 30 and minOfDay < exitBarStart
+     ? color.new(#B8892B, 92) : na, title = "临近时限")
+
+plotshape(isSignalBar and pos == 1  and tradedToday, "做多", shape.triangleup,
+     location.belowbar, color.new(#00897B, 0), size = size.small)
+plotshape(isSignalBar and pos == -1 and tradedToday, "做空", shape.triangledown,
+     location.abovebar, color.new(#C2402F, 0), size = size.small)
+
+plot(showLines and pos != 0 ? entryPx : na, "入场价", color = color.new(#5B5BA6, 0),
+     style = plot.style_linebr, linewidth = 2)
+plot(showLines and pos != 0 ? stopPx : na,  "止损价", color = color.new(#C2402F, 0),
+     style = plot.style_linebr, linewidth = 2)
+
+// ---------- 面板 ----------
+// 表格在全局作用域声明：Pine 不允许在 if 块里声明函数或做重复的 table.new。
+var table panel = table.new(position.top_right, 2, 13, border_width = 1,
+     frame_width = 1, frame_color = color.new(color.gray, 60))
+
+if showPanel and barstate.islast
+    liveBal   = cumClosed + dayRealised + openPnl
+    liveWorst = cumClosed + math.min(dayLowMark, dayRealised + openPnl)
+    buffer    = liveWorst - mllFloor
+    totalNow  = cumClosed + dayRealised
+    bestNow   = math.max(bestDay, dayRealised)
+    ratio     = totalNow > 0 ? bestNow / totalNow : float(na)
+    dayUsed   = math.min(dayLowMark, dayRealised + openPnl)
+    progress  = totalNow / profitTarget
+    kCol      = color.new(color.gray, 0)
+    hdrBg     = color.new(#00897B, 10)
+
+    table.cell(panel, 0, 0, "Topstep 50K", text_size = size.small,
+         text_color = color.white, bgcolor = hdrBg, text_halign = text.align_left)
+    table.cell(panel, 1, 0, str.tostring(contracts) + " 手", text_size = size.small,
+         text_color = color.white, bgcolor = hdrBg, text_halign = text.align_right)
+
+    table.cell(panel, 0, 1, "累计盈亏", text_size = size.small, text_color = kCol,
+         text_halign = text.align_left)
+    table.cell(panel, 1, 1, "$" + str.tostring(liveBal, "#.0"), text_size = size.small,
+         text_halign = text.align_right, text_color = liveBal >= 0 ? color.teal : color.maroon)
+
+    table.cell(panel, 0, 2, "距目标", text_size = size.small, text_color = kCol,
+         text_halign = text.align_left)
+    table.cell(panel, 1, 2, str.tostring(math.min(progress, 1) * 100, "#.0") + "%",
+         text_size = size.small, text_halign = text.align_right,
+         text_color = progress >= 1 ? color.teal : kCol)
+
+    table.cell(panel, 0, 3, "权益峰值", text_size = size.small, text_color = kCol,
+         text_halign = text.align_left)
+    table.cell(panel, 1, 3, "$" + str.tostring(peakBal, "#.0"), text_size = size.small,
+         text_halign = text.align_right, text_color = kCol)
+
+    table.cell(panel, 0, 4, "MLL 地板", text_size = size.small, text_color = kCol,
+         text_halign = text.align_left)
+    table.cell(panel, 1, 4, "$" + str.tostring(mllFloor, "#.0"), text_size = size.small,
+         text_halign = text.align_right, text_color = kCol)
+
+    table.cell(panel, 0, 5, "距爆仓缓冲", text_size = size.small, text_color = kCol,
+         text_halign = text.align_left)
+    table.cell(panel, 1, 5, "$" + str.tostring(buffer, "#.0"), text_size = size.small,
+         text_halign = text.align_right,
+         text_color = buffer < 400 ? color.red : buffer < 800 ? color.orange : color.teal)
+
+    table.cell(panel, 0, 6, "今日盈亏", text_size = size.small, text_color = kCol,
+         text_halign = text.align_left)
+    table.cell(panel, 1, 6, "$" + str.tostring(dayRealised + openPnl, "#.0"),
+         text_size = size.small, text_halign = text.align_right,
+         text_color = (dayRealised + openPnl) >= 0 ? color.teal : color.maroon)
+
+    table.cell(panel, 0, 7, "日亏额度已用", text_size = size.small, text_color = kCol,
+         text_halign = text.align_left)
+    table.cell(panel, 1, 7,
+         str.tostring(math.min(-dayUsed / dailyLossLim, 1) * 100, "#.0") + "%",
+         text_size = size.small, text_halign = text.align_right,
+         text_color = -dayUsed > dailyLossLim * 0.7 ? color.red : kCol)
+
+    table.cell(panel, 0, 8, "最佳单日", text_size = size.small, text_color = kCol,
+         text_halign = text.align_left)
+    table.cell(panel, 1, 8, "$" + str.tostring(bestNow, "#.0"), text_size = size.small,
+         text_halign = text.align_right, text_color = kCol)
+
+    table.cell(panel, 0, 9, "一致性比例", text_size = size.small, text_color = kCol,
+         text_halign = text.align_left)
+    table.cell(panel, 1, 9, na(ratio) ? "—" : str.tostring(ratio * 100, "#.0") + "%",
+         text_size = size.small, text_halign = text.align_right,
+         text_color = na(ratio) ? kCol : ratio > consistPct ? color.red : color.teal)
+
+    table.cell(panel, 0, 10, "盈利日 / 交易日", text_size = size.small, text_color = kCol,
+         text_halign = text.align_left)
+    table.cell(panel, 1, 10, str.tostring(winDays) + " / " + str.tostring(tradeDays),
+         text_size = size.small, text_halign = text.align_right, text_color = kCol)
+
+    table.cell(panel, 0, 11, "持仓", text_size = size.small, text_color = kCol,
+         text_halign = text.align_left)
+    table.cell(panel, 1, 11,
+         pos == 1 ? "多 @ " + str.tostring(entryPx, format.mintick) +
+                    "  止损 " + str.tostring(stopMult * atrAtSig, "#.#") + " 点" :
+         pos == -1 ? "空 @ " + str.tostring(entryPx, format.mintick) +
+                    "  止损 " + str.tostring(stopMult * atrAtSig, "#.#") + " 点" : "空仓",
+         text_size = size.small, text_halign = text.align_right,
+         text_color = pos == 1 ? color.teal : pos == -1 ? color.maroon : kCol)
+
+    table.cell(panel, 0, 12, "时段检查", text_size = size.small, text_color = kCol,
+         text_halign = text.align_left)
+    table.cell(panel, 1, 12,
+         sessionOk ? "完整 " + str.tostring(barsPrevDay) + " 根/天"
+                   : "⚠ 仅 " + str.tostring(barsPrevDay) + " 根",
+         text_size = size.small, text_halign = text.align_right,
+         text_color = sessionOk ? color.teal : color.red)
+
+// ---------- 时段警告 ----------
+if barstate.islast and not sessionOk
+    label.new(bar_index, high, "⚠ 图表时段可能只有 RTH（每天 " + str.tostring(barsPrevDay) +
+         " 根 5m bar，完整时段应约 276 根）\nEMA/ATR 会算错，信号会不一样。请把图表切到完整电子盘时段。",
+         style = label.style_label_down, color = color.new(color.red, 10),
+         textcolor = color.white, size = size.normal)
+
+if barstate.islast and timeframe.period != "5"
+    label.new(bar_index, low, "⚠ 请把周期切到 5 分钟（当前 " + timeframe.period + "）",
+         style = label.style_label_up, color = color.new(color.orange, 10),
+         textcolor = color.white, size = size.normal)

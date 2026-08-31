@@ -267,3 +267,59 @@ def validate_ema_reimplementation(d5: pd.DataFrame, tol: float = 1e-6) -> dict:
         "max_abs_diff": float(diff.max()) if len(both) else float("nan"),
         "matches": bool(len(both) and diff.max() < tol),
     }
+
+
+def true_range(high: np.ndarray, low: np.ndarray, close: np.ndarray) -> np.ndarray:
+    """Wilder's true range. The first bar has no previous close, so it falls
+    back to the bar's own range."""
+    n = len(high)
+    tr = np.empty(n)
+    if n == 0:
+        return tr
+    tr[0] = high[0] - low[0]
+    if n > 1:
+        prev = close[:-1]
+        tr[1:] = np.maximum.reduce([
+            high[1:] - low[1:],
+            np.abs(high[1:] - prev),
+            np.abs(low[1:] - prev),
+        ])
+    return tr
+
+
+def atr_wilder_sma_seeded(high: np.ndarray, low: np.ndarray, close: np.ndarray,
+                          period: int = 14) -> np.ndarray:
+    """Wilder ATR with alpha = 1/period, seeded with the SMA of the first
+    ``period`` true ranges. The first ``period - 1`` entries are NaN.
+
+    The backtest read ``atr14`` straight out of the data file and never
+    computed it. Live trading has to compute it, so this exists -- and is
+    checked against the provider's column by
+    :func:`validate_atr_reimplementation`, the same way the EMA is.
+    """
+    n = len(high)
+    out = np.full(n, np.nan)
+    if n < period:
+        return out
+    tr = true_range(high, low, close)
+    out[period - 1] = tr[:period].mean()
+    for i in range(period, n):
+        out[i] = (out[i - 1] * (period - 1) + tr[i]) / period
+    return out
+
+
+def validate_atr_reimplementation(d5: pd.DataFrame, tol: float = 1e-6) -> dict:
+    """Compare our recomputed ATR14 against the provider's ``atr14`` column."""
+    ours = atr_wilder_sma_seeded(
+        d5["high"].to_numpy(dtype=float),
+        d5["low"].to_numpy(dtype=float),
+        d5["close"].to_numpy(dtype=float),
+        14,
+    )
+    both = pd.DataFrame({"theirs": d5["atr14"].to_numpy(dtype=float), "ours": ours}).dropna()
+    diff = (both["theirs"] - both["ours"]).abs()
+    return {
+        "compared": int(len(both)),
+        "max_abs_diff": float(diff.max()) if len(both) else float("nan"),
+        "matches": bool(len(both) and diff.max() < tol),
+    }

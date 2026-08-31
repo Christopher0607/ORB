@@ -1,0 +1,101 @@
+//@version=6
+// =============================================================================
+// EMA 开盘动量 · 回测版（用来跟 Python 回测对账）
+//
+// 与 orb/strategies/ema_open.py 的配置对应：
+//   ema_period=12, signal_bar_minutes=5, direction_mode='both',
+//   stop_atr=1.0, max_hold_minutes=360
+//
+// 关键设置说明：
+//   process_orders_on_close = true
+//     Python 引擎假设「在信号 bar 的收盘价成交」。TradingView 默认是下一根 bar
+//     的开盘价成交，会差一根 bar。打开这个开关才对得上。
+//   commission_value = 0.60（每手每边）
+//     Python 用的是每手往返 $1.20，TradingView 是按边收，所以填一半。
+//   slippage = 1（tick，每边）
+//     与 Python 的 slippage_ticks=1.0 对应。
+//
+// ⚠ 5 分钟图 + 完整电子盘时段。RTH-only 的 EMA 是另一个数。
+//
+// 预期结果（Databento NQ.v.0，1 手 MNQ，2016–2026）：
+//   净利 $22,534 / 最大回撤 −$2,040 / PF 1.312 / 胜率 13.5% / 2,748 笔
+//   TradingView 用的是自己的 NQ1! 连续合约，数据源不同，
+//   **不要求逐笔相同**，看方向和量级是否一致即可。
+// =============================================================================
+
+strategy("EMA 开盘动量 · 回测", overlay = true,
+     default_qty_type = strategy.fixed, default_qty_value = 1,
+     initial_capital = 50000,
+     commission_type = strategy.commission.cash_per_contract, commission_value = 0.60,
+     slippage = 1,
+     process_orders_on_close = true,
+     calc_on_every_tick = false,
+     margin_long = 0, margin_short = 0)
+
+TZ = "America/New_York"
+
+emaLen    = input.int(12,  "EMA 周期",        minval = 1)
+atrLen    = input.int(14,  "ATR 周期",        minval = 1)
+stopMult  = input.float(1.0, "止损 = N × ATR", minval = 0.1, step = 0.25)
+holdMin   = input.int(360, "最长持仓（分钟）", minval = 5, step = 5)
+tradeLong = input.bool(true, "做多",  inline = "dir")
+tradeShort= input.bool(true, "做空",  inline = "dir")
+startYear = input.int(2016, "起始年份", minval = 2010)
+
+ema = ta.ema(close, emaLen)
+atr = ta.atr(atrLen)
+
+bh   = hour(time, TZ)
+bm   = minute(time, TZ)
+minOfDay     = bh * 60 + bm
+exitBarStart = 9 * 60 + 30 + 5 + holdMin - 5      // 15:30
+isSignalBar  = bh == 9 and bm == 30
+isExitBar    = minOfDay >= exitBarStart
+isRthClose   = minOfDay >= 15 * 60 + 55
+
+dnum   = year(time, TZ) * 10000 + month(time, TZ) * 100 + dayofmonth(time, TZ)
+newDay = dnum != nz(dnum[1], dnum)
+
+var bool  tradedToday = false
+var float atrAtSig    = na
+if newDay
+    tradedToday := false
+
+inWindow = year(time, TZ) >= startYear
+
+// ---------- 开仓：信号 bar 收盘 ----------
+if inWindow and isSignalBar and not tradedToday and strategy.position_size == 0
+     and not na(ema) and not na(atr) and atr > 0
+    dir = close > ema ? 1 : close < ema ? -1 : 0
+    if dir == 1 and tradeLong
+        atrAtSig := atr
+        tradedToday := true
+        strategy.entry("多", strategy.long)
+    else if dir == -1 and tradeShort
+        atrAtSig := atr
+        tradedToday := true
+        strategy.entry("空", strategy.short)
+
+// ---------- 止损：在信号 bar 冻结的 ATR 上算，之后不重算 ----------
+if strategy.position_size > 0 and not na(atrAtSig)
+    strategy.exit("多出", from_entry = "多",
+         stop = strategy.position_avg_price - stopMult * atrAtSig)
+if strategy.position_size < 0 and not na(atrAtSig)
+    strategy.exit("空出", from_entry = "空",
+         stop = strategy.position_avg_price + stopMult * atrAtSig)
+
+// ---------- 时限平仓 ----------
+if strategy.position_size != 0 and isExitBar
+    strategy.close_all(comment = "6小时时限")
+else if strategy.position_size != 0 and isRthClose
+    strategy.close_all(comment = "收盘")
+
+// ---------- 显示 ----------
+plot(ema, "EMA" + str.tostring(emaLen), color = color.new(#00897B, 0), linewidth = 2)
+bgcolor(isSignalBar ? color.new(#00897B, 88) : na, title = "信号 bar")
+plot(strategy.position_size > 0 and not na(atrAtSig)
+     ? strategy.position_avg_price - stopMult * atrAtSig : na,
+     "多止损", color = color.new(#C2402F, 0), style = plot.style_linebr, linewidth = 2)
+plot(strategy.position_size < 0 and not na(atrAtSig)
+     ? strategy.position_avg_price + stopMult * atrAtSig : na,
+     "空止损", color = color.new(#C2402F, 0), style = plot.style_linebr, linewidth = 2)
