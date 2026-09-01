@@ -15,6 +15,7 @@ def main() -> int:
     parts = [
         (HERE / "head.html").read_text(),
         (HERE / "body1.html").read_text(),
+        (HERE / "body_wr.html").read_text(),
         (HERE / "body2.html").read_text(),
         "<script>window.__DATA__ = "
         + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";</script>",

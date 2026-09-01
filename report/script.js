@@ -309,9 +309,148 @@ function tables() {
 
 function renderAll() {
   chartSize(); chartSearch(); chartEquity(); chartConc(); chartOutcome();
+  chartFrontier(); chartFamilies();
 }
-tables(); renderAll();
+tables(); tablesWinRate(); renderAll();
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(renderAll, 160); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", renderAll);
 new MutationObserver(renderAll).observe(document.documentElement,
   { attributes: true, attributeFilter: ["data-theme"] });
+
+/* ---------- 6. exit-rule frontier: win rate vs pass rate ---------- */
+function chartFrontier() {
+  const mount = document.getElementById("c-frontier");
+  if (!mount || !D.exit_frontier) return;
+  const F = D.exit_frontier;
+  const f = frame(mount, { h: 380, mb: 50, ml: 56, mr: 30 });
+  yAxis(f, 0, 55, [0, 10, 20, 30, 40, 50], v => v + "%");
+  const wrMin = 5, wrMax = 60;
+  const xOf = wr => f.ml + (wr - wrMin) / (wrMax - wrMin) * f.iw;
+  const yOf = p => f.mt + f.ih - p / 55 * f.ih;
+
+  [10, 20, 30, 40, 50, 60].forEach(w => {
+    const tx = el("text", { x: xOf(w), y: f.mt + f.ih + 22, "text-anchor": "middle",
+      fill: css("--ink-3"), "font-size": 11, "font-family": css("--mono") });
+    tx.textContent = w + "%"; f.svg.appendChild(tx);
+  });
+  const xl = el("text", { x: f.ml + f.iw / 2, y: f.h - 6, "text-anchor": "middle",
+    fill: css("--ink-3"), "font-size": 11, "font-family": css("--mono") });
+  xl.textContent = "胜率"; f.svg.appendChild(xl);
+
+  const base = F.find(r => r.label.indexOf("基准") === 0);
+  // 95% intervals first, so the markers sit on top of them
+  F.forEach(r => {
+    f.svg.appendChild(el("line", { x1: xOf(r.wr), x2: xOf(r.wr),
+      y1: yOf(r.lo), y2: yOf(r.hi), stroke: css("--ink-3"),
+      "stroke-width": 1.5, opacity: .45 }));
+  });
+  F.forEach(r => {
+    const isBase = r === base;
+    const better = base && r.lo > base.hi;
+    const g = el("g");
+    g.appendChild(el("circle", { cx: xOf(r.wr), cy: yOf(r.pass),
+      r: isBase ? 6.5 : (better ? 6 : 4.5),
+      fill: isBase ? css("--s1") : (better ? css("--s3") : css("--ink-3")),
+      stroke: css("--surface"), "stroke-width": 2 }));
+    g.addEventListener("mousemove", e => showTip(e,
+      `<b>${r.label}</b><br>胜率 ${r.wr}%　盈亏比 ${r.payoff}:1<br>` +
+      `期望 $${r.exp}　PF ${r.pf}<br>通过率 ${r.pass}% [${r.lo},${r.hi}]　对照 ${r.null}%`));
+    g.addEventListener("mouseleave", hideTip);
+    f.svg.appendChild(g);
+  });
+  // label the two ends and the baseline, nothing else
+  // Label only the ends, the baseline and the winner. The leftmost sits below
+  // its marker so it does not run into the cluster to its right.
+  const bestPass = F.reduce((a, b) => b.pass > a.pass ? b : a);
+  const notable = [
+    { r: F[0], dx: 0, dy: 20, anchor: "middle" },
+    { r: base, dx: 12, dy: -10, anchor: "start" },
+    { r: bestPass, dx: 10, dy: -12, anchor: "start" },
+    { r: F[F.length - 1], dx: -10, dy: -10, anchor: "end" },
+  ];
+  const drawn = new Set();
+  notable.forEach(({ r, dx, dy, anchor }) => {
+    if (!r || drawn.has(r.label)) return;
+    drawn.add(r.label);
+    const t = el("text", { x: xOf(r.wr) + dx, y: yOf(r.pass) + dy,
+      "text-anchor": anchor, fill: css("--ink"), "font-size": 11.5,
+      "font-weight": 600 });
+    t.textContent = r.label; f.svg.appendChild(t);
+  });
+}
+
+/* ---------- 7. edge by strategy family ---------- */
+function chartFamilies() {
+  const mount = document.getElementById("c-families");
+  if (!mount || !D.families) return;
+  const R = D.families;
+  const f = frame(mount, { h: 40 + R.length * 34, ml: 150, mr: 70, mt: 16, mb: 34 });
+  const lo = Math.min(-8, ...R.map(r => r.edge));
+  const hi = Math.max(...R.map(r => r.edge)) * 1.08;
+  const xOf = v => f.ml + (v - lo) / (hi - lo) * f.iw;
+  const zero = xOf(0);
+  const bh = 20, gap = (f.ih - R.length * bh) / Math.max(1, R.length - 1);
+
+  R.forEach((r, i) => {
+    const y = f.mt + i * (bh + gap);
+    const x = xOf(Math.min(0, r.edge));
+    const w = Math.abs(xOf(r.edge) - zero);
+    const colour = r.edge < 0 ? css("--s2") : (r.rev ? css("--s3") : css("--s1"));
+    const g = el("g");
+    g.appendChild(el("rect", { x, y, width: Math.max(w, 2), height: bh, rx: 3,
+      fill: colour }));
+    const nm = el("text", { x: f.ml - 12, y: y + bh / 2 + 4, "text-anchor": "end",
+      fill: css("--ink"), "font-size": 12.5 });
+    nm.textContent = r.name; g.appendChild(nm);
+    const v = el("text", { x: (r.edge < 0 ? x - 8 : xOf(r.edge) + 8),
+      y: y + bh / 2 + 4, "text-anchor": r.edge < 0 ? "end" : "start",
+      fill: css("--ink"), "font-size": 12, "font-weight": 600,
+      "font-family": css("--mono") });
+    v.textContent = (r.edge > 0 ? "+" : "") + r.edge + "pp"; g.appendChild(v);
+    g.addEventListener("mousemove", e => showTip(e,
+      `<b>${r.name}</b><br>胜率 ${r.wr}%　盈亏比 ${r.payoff}:1<br>` +
+      `PF ${r.pf}　期望 $${r.exp}<br>通过率 ${r.pass}%　对照 ${r.null}%`));
+    g.addEventListener("mouseleave", hideTip);
+    f.svg.appendChild(g);
+  });
+  f.svg.appendChild(el("line", { x1: zero, x2: zero, y1: f.mt - 6,
+    y2: f.mt + f.ih + 4, stroke: css("--rule-2"), "stroke-width": 1.5 }));
+  const z = el("text", { x: zero, y: f.mt - 12, "text-anchor": "middle",
+    fill: css("--ink-3"), "font-size": 11 });
+  z.textContent = "零边缘"; f.svg.appendChild(z);
+}
+
+function tablesWinRate() {
+  if (D.exit_frontier) {
+    const base = D.exit_frontier.find(r => r.label.indexOf("基准") === 0);
+    document.getElementById("t-frontier").innerHTML = D.exit_frontier.map(r => {
+      const better = base && r.lo > base.hi;
+      const isBase = r === base;
+      return `<tr${isBase || better ? ' class="hl"' : ""}>${td(r.label)}
+        ${td(pct(r.wr), "mono")}${td(r.payoff + ":1", "mono")}
+        ${td("$" + r.exp.toFixed(2), "mono")}${td(r.pf.toFixed(3), "mono")}
+        ${td("$" + fmt(r.dd), "mono")}
+        ${td(pct(r.pass) + (better ? " ★" : ""), "mono")}${td(pct(r.null), "mono")}</tr>`;
+    }).join("");
+  }
+  if (D.family_search && D.families) {
+    const order = D.families;
+    document.getElementById("t-families").innerHTML = order.map(r => {
+      const s = D.family_search[r.key] || {};
+      return `<tr${r.key === "ema_open" ? ' class="hl"' : ""}>
+        ${td(r.name + (r.rev ? " <span style='color:var(--s3)'>· 反转</span>" : ""))}
+        ${td(s.n ?? "—", "mono")}
+        ${td((s.pf_gt1 ?? "—") + (s.pf_gt1 === 0 ? " ⚠" : ""), "mono")}
+        ${td(s.best_pf ?? "—", "mono")}${td(pct(s.max_wr ?? 0), "mono")}
+        ${td(`<span style="color:${r.edge >= 0 ? "var(--pos)" : "var(--neg)"}">${r.edge > 0 ? "+" : ""}${r.edge}pp</span>`, "mono")}</tr>`;
+    }).join("");
+  }
+  if (D.breakeven) {
+    document.getElementById("t-breakeven").innerHTML = D.breakeven.map(r =>
+      `<tr${r.label.indexOf("3R") >= 0 ? ' class="hl"' : ""}>${td(r.label)}
+       ${td(pct(r.wr), "mono")}${td(r.payoff ? r.payoff + ":1" : "—", "mono")}
+       ${td(r.pf.toFixed(3), "mono")}${td("$" + fmt(r.dd), "mono")}
+       ${td(pct(r.pass), "mono")}${td("[" + r.lo + ", " + r.hi + "]", "mono")}
+       ${td(pct(r.null), "mono")}</tr>`).join("");
+  }
+}

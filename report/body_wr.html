@@ -1,0 +1,123 @@
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">胜率与盈亏比</span></div>
+    <h2>更高的胜率买不到更高的通过率</h2>
+    <p class="lede">你问的是「固定一个最优的胜率和盈亏比会不会更好」。答案是：
+      这两个数不是你能设定的输入，是出场规则的输出；而且沿着这条曲线走，
+      <strong>方向和直觉相反</strong>。</p>
+
+    <div class="note warn">
+      <p class="note-h">先更正我之前说过的一句话</p>
+      <p>我说过「固定止盈会杀死边缘」。翻代码发现那个结论来自规划阶段的临时脚本，
+        它测的是 <strong>2×ATR 止损 + 止盈</strong> —— 不是最终选定的 1×ATR 止损。
+        672 组主网格里<strong>根本没有止盈这个参数</strong>。所以对实际采用的配置，
+        那句话是<strong>未经验证的断言</strong>。下面是补做的验证。</p>
+    </div>
+
+    <p>当前配置的形态：胜率 <span class="num">13.5%</span>、盈亏比
+      <span class="num">8.41:1</span>、期望 <span class="num">$8.20</span>/笔、PF
+      <span class="num">1.312</span>。中位数是 <strong>−1R</strong>，75% 的交易亏满止损，
+      <strong>0 到 1R 之间几乎没有交易（0.35%）</strong> —— 要么亏满，要么赢大。</p>
+  </div>
+
+  <figure>
+    <p class="fig-title">26 种出场规则：胜率越高，通过率越低</p>
+    <p class="fig-sub">进场规则完全固定，只改出场；每点 4,000 次蒙特卡洛，竖线为 95% 置信区间</p>
+    <div class="chart-scroll"><div id="c-frontier"></div></div>
+    <figcaption>关系是<strong>单调</strong>的，而且方向和「高胜率更好」相反。
+      1R 全额止盈把胜率推到 55.1%，通过率塌到 0.7%；胜率最低的那几个配置反而通过率最高。
+      在 trailing drawdown 面前活下来的是<strong>高盈亏比</strong>，不是高胜率。</figcaption>
+  </figure>
+
+  <div class="col">
+    <div class="tw"><table>
+      <caption>出场规则前沿（2 手 MNQ，2016–2026）· 按胜率排序</caption>
+      <thead><tr><th>出场规则</th><th>胜率</th><th>盈亏比</th><th>期望</th>
+        <th>PF</th><th>最大回撤</th><th>通过率</th><th>对照</th></tr></thead>
+      <tbody id="t-frontier"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">换策略</span></div>
+    <h2>高胜率的策略族做得出来，但不赚钱</h2>
+    <p class="lede">你说「如果胜率盈亏比不好可以换其他策略」。我新写了四个均值回归策略族，
+      给了它们和动量族<strong>同样的搜索预算</strong>。</p>
+    <p>原有五个策略族<strong>全部是动量/突破型</strong> —— 这正是它们都低胜率的根本原因。
+      均值回归（近止盈、远止损）在结构上就是高胜率、低盈亏比。所以这是个合理的方向。</p>
+  </div>
+
+  <figure>
+    <p class="fig-title">九个策略族：相对零边缘对照的真实边缘</p>
+    <p class="fig-sub">每族取边缘最高的配置；边缘 = 通过率 − 同分布零期望对照组的通过率</p>
+    <div class="legend">
+      <span class="lg"><span class="sw" style="background:var(--s1)"></span>动量 / 突破型</span>
+      <span class="lg"><span class="sw" style="background:var(--s3)"></span>均值回归型（新增）</span>
+      <span class="lg"><span class="sw" style="background:var(--s2)"></span>负边缘</span>
+    </div>
+    <div class="chart-scroll"><div id="c-families"></div></div>
+    <figcaption><strong>最关键的一组对照</strong>：「开盘驱动反手」是 EMA 开盘动量的<strong>镜像</strong> ——
+      同一根 bar、同一个决策时刻、相反的结论。原策略 +30.8pp，镜像 −5.2pp。
+      它们不可能都对，数据说开盘那根 bar 携带的是<strong>延续</strong>信息。</figcaption>
+  </figure>
+
+  <div class="col">
+    <div class="tw"><table>
+      <caption>各策略族的搜索规模与结果 · 反转族已标注</caption>
+      <thead><tr><th>策略族</th><th>配置数</th><th>PF&gt;1 的</th><th>最佳 PF</th>
+        <th>最高胜率</th><th>边缘</th></tr></thead>
+      <tbody id="t-families"></tbody>
+    </table></div>
+    <p><strong>胜率确实能做到 80%</strong>（VWAP 回归 79.9%、开盘驱动反手 77.9%）。
+      但「开盘驱动反手」144 组配置里 <strong>0 组</strong> PF&gt;1，「区间边缘反手」162 组里
+      <strong>0 组</strong>，「VWAP 回归」240 组里只有 <strong>4 组</strong>（最高 1.017，基本是噪声）。
+      对比 EMA 开盘动量：672 组里 <strong>582 组</strong> PF&gt;1。</p>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <div class="shead"><span class="snum">一个真发现</span></div>
+    <h2>保本止损：你的直觉在这一点上是对的</h2>
+    <p class="lede">26 种出场规则里有一种，置信区间完全高于基准 —— 而且它的
+      <strong>期望更低</strong>。</p>
+    <p>「到 3R 之后把止损移到保本」把同窗口通过率从 <span class="num">46.6%</span> 提到
+      <span class="num">51.1%</span>，置信区间不重叠。而它每笔期望是
+      <span class="num">$7.23</span>，<strong>低于</strong>基准的 <span class="num">$8.20</span>。</p>
+    <p><strong>这证实了你问题背后的那个直觉</strong>：prop firm 的目标函数不是期望最大化。
+      用一点期望换低方差，确实能换到更高的通过率。</p>
+  </div>
+
+  <div class="col tw"><table>
+    <caption>同一样本外窗口（2019–2026，2 手 MNQ）的对等比较</caption>
+    <thead><tr><th>配置</th><th>胜率</th><th>盈亏比</th><th>PF</th><th>最大回撤</th>
+      <th>通过率</th><th>95% CI</th><th>对照</th></tr></thead>
+    <tbody id="t-breakeven"></tbody>
+  </table></div>
+
+  <div class="col">
+    <div class="note warn">
+      <p class="note-h">但这个 4.5pp 要打个折 —— 而且折得不小</p>
+      <p><strong>零边缘对照组也从 14.5% 涨到了 17.4%。</strong>
+        因为保本止损降低了方差，而低方差对<strong>没有任何边缘</strong>的策略同样有效。
+        所以 4.5pp 的提升里，约 <strong>3pp 来自「降低方差」这个几何效应</strong>，
+        只有约 <strong>1.6pp 是真正多出来的边缘</strong>。这正是为什么每个通过率都必须配对照组看。</p>
+      <p>另外：走向前测里逐年选出来的保本水平<strong>不稳定</strong>
+        （2.0 → 2.0 → 2.0 → 1.0 → 3.0 → 3.0 → 3.0 → 无），
+        不像止损宽度那样从 2023 年起稳定收敛到 1.0。所以我把它当作
+        <strong>值得开、但别指望它是决定性的</strong>那一类改动。</p>
+    </div>
+
+    <div class="note">
+      <p class="note-h">结论</p>
+      <p>① <strong>不用换策略。</strong> 四个新增的均值回归族全部更差，
+        其中两个是负边缘 —— 比随机还差。<br>
+        ② <strong>不要为了高胜率调参。</strong> 关系是单调的，而且方向相反。<br>
+        ③ <strong>加一个 3R 保本止损。</strong> 走向前测站得住（50.9%），
+        但要知道大部分好处来自降方差而非新边缘。<br>
+        ④ <strong>低胜率在自动化下不是问题。</strong> 13.5% 胜率难受的是人，不是机器人。</p>
+    </div>
+  </div>
+</section>

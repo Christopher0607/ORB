@@ -3518,5 +3518,597 @@
 "top10_of_net": 0.612,
 "days_half_gross": 74,
 "top10_of_gross": 0.146
+},
+"exit_frontier": [
+{
+"label": "保本止损 @ 1R",
+"wr": 7.4,
+"payoff": 16.5,
+"exp": 4.86,
+"pf": 1.316,
+"dd": -2010,
+"pass": 36.8,
+"lo": 35.3,
+"hi": 38.3,
+"null": 15.8
+},
+{
+"label": "保本止损 @ 2R",
+"wr": 10.0,
+"payoff": 11.92,
+"exp": 6.49,
+"pf": 1.326,
+"dd": -2484,
+"pass": 45.7,
+"lo": 44.1,
+"hi": 47.2,
+"null": 17.5
+},
+{
+"label": "保本止损 @ 3R",
+"wr": 11.3,
+"payoff": 10.43,
+"exp": 7.23,
+"pf": 1.326,
+"dd": -2160,
+"pass": 48.1,
+"lo": 46.6,
+"hi": 49.7,
+"null": 17.6
+},
+{
+"label": "基准 · 无止盈",
+"wr": 13.5,
+"payoff": 8.41,
+"exp": 8.2,
+"pf": 1.312,
+"dd": -2040,
+"pass": 44.1,
+"lo": 42.6,
+"hi": 45.6,
+"null": 13.9
+},
+{
+"label": "部分止盈 1/3 @ 2R",
+"wr": 13.5,
+"payoff": 8.16,
+"exp": 5.52,
+"pf": 1.278,
+"dd": -1767,
+"pass": 40.2,
+"lo": 38.7,
+"hi": 41.7,
+"null": 12.6
+},
+{
+"label": "部分止盈 1/2 @ 1R",
+"wr": 13.5,
+"payoff": 7.94,
+"exp": 3.72,
+"pf": 1.244,
+"dd": -1555,
+"pass": 29.0,
+"lo": 27.6,
+"hi": 30.4,
+"null": 10.2
+},
+{
+"label": "部分止盈 1/3 @ 1R",
+"wr": 13.5,
+"payoff": 8.15,
+"exp": 5.21,
+"pf": 1.276,
+"dd": -1707,
+"pass": 38.6,
+"lo": 37.1,
+"hi": 40.1,
+"null": 11.9
+},
+{
+"label": "全额止盈 8R",
+"wr": 15.8,
+"payoff": 6.21,
+"exp": 4.16,
+"pf": 1.162,
+"dd": -1887,
+"pass": 38.1,
+"lo": 36.6,
+"hi": 39.7,
+"null": 21.2
+},
+{
+"label": "全额止盈 6R",
+"wr": 18.5,
+"payoff": 4.85,
+"exp": 2.59,
+"pf": 1.103,
+"dd": -2258,
+"pass": 28.6,
+"lo": 27.2,
+"hi": 29.9,
+"null": 17.1
+},
+{
+"label": "全额止盈 4R",
+"wr": 23.9,
+"payoff": 3.33,
+"exp": 1.14,
+"pf": 1.049,
+"dd": -1901,
+"pass": 18.9,
+"lo": 17.7,
+"hi": 20.1,
+"null": 14.9
+},
+{
+"label": "部分止盈 1/3 @ 3R",
+"wr": 26.5,
+"payoff": 3.52,
+"exp": 5.82,
+"pf": 1.267,
+"dd": -1856,
+"pass": 41.2,
+"lo": 39.7,
+"hi": 42.7,
+"null": 14.1
+},
+{
+"label": "部分止盈 1/2 @ 3R",
+"wr": 29.3,
+"payoff": 2.92,
+"exp": 4.64,
+"pf": 1.213,
+"dd": -1782,
+"pass": 36.6,
+"lo": 35.1,
+"hi": 38.1,
+"null": 12.8
+},
+{
+"label": "部分止盈 2/3 @ 3R",
+"wr": 29.3,
+"payoff": 2.79,
+"exp": 3.45,
+"pf": 1.158,
+"dd": -1731,
+"pass": 30.6,
+"lo": 29.1,
+"hi": 32.0,
+"null": 12.0
+},
+{
+"label": "全额止盈 3R",
+"wr": 29.3,
+"payoff": 2.53,
+"exp": 1.07,
+"pf": 1.049,
+"dd": -1931,
+"pass": 15.3,
+"lo": 14.2,
+"hi": 16.5,
+"null": 11.6
+},
+{
+"label": "移动止损 3R 后跟 1R",
+"wr": 29.3,
+"payoff": 2.57,
+"exp": 1.41,
+"pf": 1.065,
+"dd": -1992,
+"pass": 16.6,
+"lo": 15.5,
+"hi": 17.8,
+"null": 10.4
+},
+{
+"label": "移动止损 3R 后跟 2R",
+"wr": 29.3,
+"payoff": 2.61,
+"exp": 1.84,
+"pf": 1.084,
+"dd": -1502,
+"pass": 20.8,
+"lo": 19.5,
+"hi": 22.0,
+"null": 11.4
+},
+{
+"label": "移动止损 2R 后跟 2R",
+"wr": 35.0,
+"payoff": 2.01,
+"exp": 1.54,
+"pf": 1.079,
+"dd": -1902,
+"pass": 19.6,
+"lo": 18.3,
+"hi": 20.8,
+"null": 11.3
+},
+{
+"label": "部分止盈 1/2 @ 2R",
+"wr": 36.5,
+"payoff": 2.12,
+"exp": 4.19,
+"pf": 1.217,
+"dd": -1691,
+"pass": 33.9,
+"lo": 32.4,
+"hi": 35.4,
+"null": 10.7
+},
+{
+"label": "1/2 @ 2R + 移动 3R/2R",
+"wr": 37.4,
+"payoff": 1.76,
+"exp": 1.01,
+"pf": 1.052,
+"dd": -1483,
+"pass": 11.1,
+"lo": 10.2,
+"hi": 12.1,
+"null": 7.4
+},
+{
+"label": "1/2 @ 2R + 保本",
+"wr": 37.8,
+"payoff": 1.93,
+"exp": 3.33,
+"pf": 1.172,
+"dd": -1567,
+"pass": 32.8,
+"lo": 31.3,
+"hi": 34.2,
+"null": 14.2
+},
+{
+"label": "部分止盈 2/3 @ 2R",
+"wr": 37.9,
+"payoff": 1.88,
+"exp": 2.85,
+"pf": 1.147,
+"dd": -1657,
+"pass": 23.8,
+"lo": 22.5,
+"hi": 25.1,
+"null": 9.1
+},
+{
+"label": "移动止损 2R 后跟 1R",
+"wr": 38.0,
+"payoff": 1.65,
+"exp": 0.2,
+"pf": 1.01,
+"dd": -2717,
+"pass": 6.5,
+"lo": 5.7,
+"hi": 7.2,
+"null": 6.5
+},
+{
+"label": "全额止盈 2R",
+"wr": 38.0,
+"payoff": 1.65,
+"exp": 0.17,
+"pf": 1.009,
+"dd": -2305,
+"pass": 6.9,
+"lo": 6.1,
+"hi": 7.6,
+"null": 6.8
+},
+{
+"label": "全额止盈 1.5R",
+"wr": 44.8,
+"payoff": 1.22,
+"exp": -0.18,
+"pf": 0.989,
+"dd": -1515,
+"pass": 2.7,
+"lo": 2.2,
+"hi": 3.2,
+"null": 3.3
+},
+{
+"label": "部分止盈 2/3 @ 1R",
+"wr": 48.7,
+"payoff": 1.22,
+"exp": 2.22,
+"pf": 1.155,
+"dd": -1485,
+"pass": 15.9,
+"lo": 14.7,
+"hi": 17.0,
+"null": 7.0
+},
+{
+"label": "全额止盈 1R",
+"wr": 55.1,
+"payoff": 0.77,
+"exp": -0.77,
+"pf": 0.946,
+"dd": -2662,
+"pass": 0.7,
+"lo": 0.4,
+"hi": 1.0,
+"null": 1.6
 }
+],
+"families": [
+{
+"name": "EMA 开盘动量",
+"key": "ema_open",
+"rev": false,
+"wr": 14.8,
+"payoff": 8.59,
+"exp": 12.44,
+"pf": 1.489,
+"pass": 43.2,
+"null": 12.4,
+"edge": 30.8
+},
+{
+"name": "隔夜跳空",
+"key": "gap",
+"rev": false,
+"wr": 12.2,
+"payoff": 7.92,
+"exp": 2.71,
+"pf": 1.102,
+"pass": 29.5,
+"null": 19.5,
+"edge": 10.0
+},
+{
+"name": "VWAP",
+"key": "vwap",
+"rev": false,
+"wr": 9.1,
+"payoff": 12.39,
+"exp": 4.12,
+"pf": 1.245,
+"pass": 18.7,
+"null": 9.7,
+"edge": 9.0
+},
+{
+"name": "ORB 开盘区间突破",
+"key": "orb",
+"rev": false,
+"wr": 53.6,
+"payoff": 1.01,
+"exp": 8.62,
+"pf": 1.16,
+"pass": 16.4,
+"null": 8.5,
+"edge": 8.0
+},
+{
+"name": "前日高低点",
+"key": "prior_day",
+"rev": false,
+"wr": 14.9,
+"payoff": 6.52,
+"exp": 3.31,
+"pf": 1.139,
+"pass": 20.1,
+"null": 12.4,
+"edge": 7.7
+},
+{
+"name": "假突破反手",
+"key": "failed_breakout",
+"rev": true,
+"wr": 50.8,
+"payoff": 1.02,
+"exp": 1.7,
+"pf": 1.052,
+"pass": 25.4,
+"null": 19.5,
+"edge": 5.8
+},
+{
+"name": "VWAP 回归",
+"key": "vwap_revert",
+"rev": true,
+"wr": 33.0,
+"payoff": 2.07,
+"exp": 0.48,
+"pf": 1.017,
+"pass": 14.9,
+"null": 12.4,
+"edge": 2.5
+},
+{
+"name": "区间边缘反手",
+"key": "range_fade",
+"rev": true,
+"wr": 44.7,
+"payoff": 1.02,
+"exp": -5.92,
+"pf": 0.828,
+"pass": 0.6,
+"null": 3.1,
+"edge": -2.5
+},
+{
+"name": "开盘驱动反手",
+"key": "open_drive_fade",
+"rev": true,
+"wr": 47.4,
+"payoff": 1.02,
+"exp": -2.24,
+"pf": 0.923,
+"pass": 5.2,
+"null": 10.5,
+"edge": -5.2
+}
+],
+"family_search": {
+"open_drive_fade": {
+"n": 144,
+"pf_gt1": 0,
+"best_pf": 0.923,
+"max_wr": 77.9
+},
+"vwap_revert": {
+"n": 240,
+"pf_gt1": 4,
+"best_pf": 1.017,
+"max_wr": 79.9
+},
+"ema_open": {
+"n": 672,
+"pf_gt1": 582,
+"best_pf": 1.489,
+"max_wr": 56.8
+},
+"prior_day": {
+"n": 18,
+"pf_gt1": 14,
+"best_pf": 1.139,
+"max_wr": 27.4
+},
+"vwap": {
+"n": 54,
+"pf_gt1": 39,
+"best_pf": 1.245,
+"max_wr": 40.1
+},
+"failed_breakout": {
+"n": 72,
+"pf_gt1": 20,
+"best_pf": 1.052,
+"max_wr": 74.6
+},
+"orb": {
+"n": 128,
+"pf_gt1": 98,
+"best_pf": 1.16,
+"max_wr": 53.9
+},
+"gap": {
+"n": 54,
+"pf_gt1": 21,
+"best_pf": 1.11,
+"max_wr": 23.2
+},
+"range_fade": {
+"n": 162,
+"pf_gt1": 0,
+"best_pf": 0.907,
+"max_wr": 52.4
+}
+},
+"breakeven": [
+{
+"label": "固定基准 · 无保本",
+"wr": 13.6,
+"payoff": 8.51,
+"pf": 1.336,
+"dd": -2040,
+"pass": 46.6,
+"lo": 45.3,
+"hi": 47.8,
+"null": 14.5
+},
+{
+"label": "保本 @ 2R",
+"wr": 10.3,
+"payoff": 11.72,
+"pf": 1.341,
+"dd": -2485,
+"pass": 48.1,
+"lo": 46.9,
+"hi": 49.4,
+"null": 17.0
+},
+{
+"label": "保本 @ 3R",
+"wr": 11.7,
+"payoff": 10.15,
+"pf": 1.343,
+"dd": -2160,
+"pass": 51.1,
+"lo": 49.8,
+"hi": 52.3,
+"null": 17.4
+},
+{
+"label": "走向前测 · 逐年选",
+"wr": 10.8,
+"payoff": null,
+"pf": 1.355,
+"dd": -2243,
+"pass": 50.9,
+"lo": 49.4,
+"hi": 52.4,
+"null": 18.8
+}
+],
+"be_folds": [
+{
+"test_year": 2019,
+"chosen_breakeven": 2.0,
+"train_score": 1.813,
+"n": 258,
+"oos_total": 2315,
+"oos_max_dd": -300
+},
+{
+"test_year": 2020,
+"chosen_breakeven": 2.0,
+"train_score": 5.19,
+"n": 259,
+"oos_total": 586,
+"oos_max_dd": -1507
+},
+{
+"test_year": 2021,
+"chosen_breakeven": 2.0,
+"train_score": 2.664,
+"n": 258,
+"oos_total": 1080,
+"oos_max_dd": -1148
+},
+{
+"test_year": 2022,
+"chosen_breakeven": 1.0,
+"train_score": 3.902,
+"n": 258,
+"oos_total": 3928,
+"oos_max_dd": -1093
+},
+{
+"test_year": 2023,
+"chosen_breakeven": 3.0,
+"train_score": 4.759,
+"n": 257,
+"oos_total": 2080,
+"oos_max_dd": -1499
+},
+{
+"test_year": 2024,
+"chosen_breakeven": 3.0,
+"train_score": 5.722,
+"n": 259,
+"oos_total": 3745,
+"oos_max_dd": -1690
+},
+{
+"test_year": 2025,
+"chosen_breakeven": 3.0,
+"train_score": 7.456,
+"n": 257,
+"oos_total": -417,
+"oos_max_dd": -1601
+},
+{
+"test_year": 2026,
+"chosen_breakeven": NaN,
+"train_score": 8.754,
+"n": 170,
+"oos_total": 4674,
+"oos_max_dd": -1632
+}
+]
 }
