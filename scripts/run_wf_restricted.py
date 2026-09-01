@@ -29,6 +29,12 @@ STOPS = [0.5, 0.75, 1.0, 1.5, 2.0, 3.0, None]
 FIXED = dict(ema_period=12, signal_bar_minutes=5, direction_mode="both",
              max_hold_minutes=360)
 
+# The exit-rule sweep found one variant whose pass-rate interval sits entirely
+# above the baseline: a breakeven stop armed at 3R. That was one pick out of 26
+# tried, so before believing it, it gets chosen out of sample the same way the
+# stop width was -- from data strictly before the year being tested.
+BREAKEVENS = [None, 1.0, 2.0, 3.0, 4.0]
+
 
 def main() -> int:
     ap = argparse.ArgumentParser()
@@ -36,8 +42,12 @@ def main() -> int:
     ap.add_argument("--first-test-year", type=int, default=2019)
     ap.add_argument("--objective", default="mar", choices=["mar", "pass_rate", "sharpe"])
     ap.add_argument("--runs", type=int, default=4000)
-    ap.add_argument("--out", default="out/wf_restricted")
+    ap.add_argument("--knob", default="stop", choices=["stop", "breakeven"],
+                    help="which single parameter to choose out of sample")
+    ap.add_argument("--out", default=None)
     a = ap.parse_args()
+    if a.out is None:
+        a.out = f"out/wf_restricted_{a.knob}"
 
     sessions = load_sessions(2016, 2026)
     costs = CostModel()
@@ -48,9 +58,12 @@ def main() -> int:
         test = [s for s in sessions if s.year == ty]
         if not test or not train:
             continue
+        grid = STOPS if a.knob == "stop" else BREAKEVENS
         best, best_sc = None, -1e18
-        for st in STOPS:
-            res = run_backtest(train, build("ema_open", stop_atr=st, **FIXED), costs, 1)
+        for st in grid:
+            kw = dict(stop_atr=st) if a.knob == "stop" else dict(
+                stop_atr=1.0, breakeven_at_r=st)
+            res = run_backtest(train, build("ema_open", **kw, **FIXED), costs, 1)
             tf = trades_frame(res)
             if len(tf) < 50:
                 continue
@@ -60,19 +73,21 @@ def main() -> int:
                 sc = summarise_trades(tf).get(a.objective, -1e18)
             if sc > best_sc:
                 best, best_sc = st, sc
-        res = run_backtest(test, build("ema_open", stop_atr=best, **FIXED), costs, 1)
+        kw = dict(stop_atr=best) if a.knob == "stop" else dict(
+            stop_atr=1.0, breakeven_at_r=best)
+        res = run_backtest(test, build("ema_open", **kw, **FIXED), costs, 1)
         tf = trades_frame(res)
         oos_frames.append(tf)
         oos_days.extend(summarise(res))
         net = tf["net_dollars"]
         eq = net.cumsum()
-        rows.append({"test_year": ty, "chosen_stop_atr": best,
+        rows.append({"test_year": ty, f"chosen_{a.knob}": best,
                      "train_score": round(best_sc, 3), "n": len(tf),
                      "oos_total": round(float(net.sum())),
                      "oos_max_dd": round(float((eq - eq.cummax()).min()))})
 
     folds = pd.DataFrame(rows)
-    print("=== stop size chosen from the past only ===")
+    print(f"=== {a.knob} chosen from the past only ===")
     print(folds.to_string(index=False))
 
     oos = pd.concat(oos_frames, ignore_index=True)

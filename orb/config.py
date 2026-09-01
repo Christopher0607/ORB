@@ -40,10 +40,23 @@ class CostModel:
         t = self.slippage_ticks + (self.stop_extra_slippage_ticks if is_stop else 0.0)
         return t * TICK
 
-    def cost_dollars(self, contracts: int, is_stop_exit: bool) -> float:
+    def cost_dollars(self, contracts: float, is_stop_exit: bool) -> float:
         """Total $ cost of one round turn of ``contracts`` contracts."""
         slip_pts = self.entry_slippage_points() + self.exit_slippage_points(is_stop_exit)
         return contracts * (slip_pts * self.point_value + self.commission_per_rt)
+
+    # Entry and exit are costed separately so a position can be closed in
+    # pieces. Both commission and slippage here are per contract, so splitting
+    # an exit into legs costs the same in total as closing it at once -- the
+    # legs' sizes still sum to the position. Only the stop-exit slippage
+    # penalty differs between legs.
+    def entry_cost_dollars(self, contracts: float) -> float:
+        return contracts * (self.entry_slippage_points() * self.point_value
+                            + self.commission_per_rt / 2.0)
+
+    def exit_cost_dollars(self, contracts: float, is_stop_exit: bool) -> float:
+        return contracts * (self.exit_slippage_points(is_stop_exit) * self.point_value
+                            + self.commission_per_rt / 2.0)
 
 
 @dataclass(frozen=True)

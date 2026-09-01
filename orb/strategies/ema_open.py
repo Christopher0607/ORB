@@ -26,7 +26,10 @@ class EmaOpenStrategy(Strategy):
                  direction_mode: str = "both", stop_atr: float | None = 1.0,
                  target_atr: float | None = None, max_hold_minutes: int | None = 360,
                  atr_ratio_min: float | None = None, atr_ratio_max: float | None = None,
-                 min_body_atr: float | None = None):
+                 min_body_atr: float | None = None,
+                 scale_out: tuple = (), breakeven_at_r: float | None = None,
+                 trail_after_r: float | None = None,
+                 trail_distance_r: float | None = None):
         if signal_bar_minutes % 5:
             raise ValueError("signal_bar_minutes must be a multiple of 5")
         self.ema_period = ema_period
@@ -38,6 +41,11 @@ class EmaOpenStrategy(Strategy):
         self.atr_ratio_min = atr_ratio_min
         self.atr_ratio_max = atr_ratio_max
         self.min_body_atr = min_body_atr
+        # Exit shaping: moves the trade along the win-rate / payoff curve.
+        self.scale_out = tuple(scale_out)
+        self.breakeven_at_r = breakeven_at_r
+        self.trail_after_r = trail_after_r
+        self.trail_distance_r = trail_distance_r
 
     @property
     def decision_minute(self) -> int:
@@ -97,6 +105,10 @@ class EmaOpenStrategy(Strategy):
             target_price=target,
             max_hold_minutes=self.max_hold_minutes,
             risk_points=risk,
+            scale_out=self.scale_out,
+            breakeven_at_r=self.breakeven_at_r,
+            trail_after_r=self.trail_after_r,
+            trail_distance_r=self.trail_distance_r,
             meta={"atr": atr, "ema_gap": close - ema, "atr_ratio": ratio},
         )
 
@@ -107,5 +119,8 @@ class EmaOpenStrategy(Strategy):
             "direction_mode": self.direction_mode, "stop_atr": self.stop_atr,
             "target_atr": self.target_atr, "max_hold_minutes": self.max_hold_minutes,
             "atr_ratio_min": self.atr_ratio_min, "atr_ratio_max": self.atr_ratio_max,
-            "min_body_atr": self.min_body_atr,
+            "min_body_atr": self.min_body_atr, "scale_out": self.scale_out,
+            "breakeven_at_r": self.breakeven_at_r,
+            "trail_after_r": self.trail_after_r,
+            "trail_distance_r": self.trail_distance_r,
         }

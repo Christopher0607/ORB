@@ -45,6 +45,33 @@ GRIDS = {
         "stop_atr": [0.5, 1.0, 2.0],
         "max_hold_minutes": [240, 360, None],
     }),
+    # Mean-reversion families get the same search budget the momentum families
+    # had, so a comparison between them is not tuned-vs-untuned.
+    "vwap_revert": GridSpec("vwap_revert", {
+        "stretch_atr": [1.0, 1.5, 2.0, 2.5, 3.0],
+        "stop_atr": [1.0, 1.5, 2.0, 3.0],
+        "target_frac": [0.5, 0.75, 1.0],
+        "max_hold_minutes": [120, 180, 240, None],
+    }),
+    "failed_breakout": GridSpec("failed_breakout", {
+        "or_minutes": [5, 15, 30],
+        "stop_atr": [1.0, 1.5, 2.0, 3.0],
+        "target_mode": ["midpoint", "opposite"],
+        "max_hold_minutes": [120, 240, None],
+    }),
+    "open_drive_fade": GridSpec("open_drive_fade", {
+        "min_drive_atr": [0.5, 1.0, 1.5, 2.0],
+        "stop_atr": [1.0, 2.0, 3.0],
+        "target_atr": [0.5, 1.0, 2.0],
+        "max_hold_minutes": [60, 120, 180, 360],
+    }),
+    "range_fade": GridSpec("range_fade", {
+        "or_minutes": [15, 30, 60],
+        "max_atr_ratio": [0.7, 0.9, 1.1],
+        "stop_atr": [1.0, 1.5, 2.0],
+        "target_mode": ["midpoint", "opposite"],
+        "max_hold_minutes": [120, 240, None],
+    }),
     "vwap": GridSpec("vwap", {
         "decide_after_minutes": [15, 30, 60],
         "direction_mode": ["both", "long"],
@@ -110,7 +137,9 @@ def main() -> int:
     cols = [c for c in ("ema_period", "signal_bar_minutes", "direction_mode",
                         "stop_atr", "max_hold_minutes", "or_minutes", "stop_mode",
                         "stop_mult", "target_r", "mode", "min_gap_atr",
-                        "decide_after_minutes", "n", "total", "sharpe", "max_dd",
+                        "decide_after_minutes", "stretch_atr", "target_frac",
+                        "target_mode", "min_drive_atr", "target_atr", "max_atr_ratio",
+                        "n", "total", "sharpe", "max_dd",
                         "mar", "win_rate", "pass_rate", "mll_rate", "timeout_rate",
                         "median_days") if c in df.columns]
     print(f"\ntop 15 by pass rate  ->  {out}")

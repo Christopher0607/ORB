@@ -35,7 +35,24 @@ class Signal:
     target_price: float | None = None
     max_hold_minutes: int | None = None
     risk_points: float | None = None  # denominator for R-multiples
+    # Optional exit shaping. Each moves the trade along the win-rate / payoff
+    # curve rather than adding edge: taking profit earlier converts some of the
+    # right tail into more frequent, smaller wins.
+    scale_out: tuple = ()             # ((fraction, r_multiple), ...)
+    breakeven_at_r: float | None = None
+    trail_after_r: float | None = None
+    trail_distance_r: float | None = None
     meta: dict = field(default_factory=dict)
+
+
+@dataclass
+class ExitLeg:
+    """One piece of a position being closed."""
+
+    minute: int
+    price: float
+    fraction: float          # of the original position
+    reason: str
 
 
 @dataclass
@@ -109,7 +126,14 @@ def _masked_session(s: Session, upto_minute: int) -> Session:
 
 def simulate_session(session: Session, strategy, costs: CostModel,
                      contracts: int = 1) -> SessionResult:
-    """Run one strategy over one session and return the trade and equity path."""
+    """Run one strategy over one session and return the trade and equity path.
+
+    A position may be closed in pieces. Ordering within a bar is deliberate and
+    always conservative: the protective stop is tested first, then scale-out
+    levels, then the final target, then the time stop. Protective-stop moves
+    (breakeven, trailing) are applied only at the *end* of a bar, so a stop can
+    never be tightened using the same bar's extreme that would then trigger it.
+    """
     n = session.n_bars
     eq_close = np.zeros(n)
     eq_low = np.zeros(n)
@@ -135,67 +159,137 @@ def simulate_session(session: Session, strategy, costs: CostModel,
     deadline = (sig.entry_minute + sig.max_hold_minutes
                 if sig.max_hold_minutes is not None else RTH_CLOSE_MIN)
 
-    exit_i, exit_px, reason = None, None, None
+    risk = sig.risk_points if sig.risk_points else (
+        abs(ent - sig.stop_price) if sig.stop_price is not None else float("nan"))
+    r_ok = bool(np.isfinite(risk)) and risk > 0
+
+    stop = sig.stop_price
+    remaining = 1.0
+    realized_pts = 0.0            # fraction-weighted points already banked
+    legs: list[ExitLeg] = []
+    pending = sorted(sig.scale_out, key=lambda x: x[1]) if sig.scale_out else []
+    be_armed = False
+    peak_r = 0.0
     mae = mfe = 0.0
-    # Exits are evaluated from the bar AFTER entry: we are filled on the close
-    # of the decision bar, so that bar's own range is already behind us.
+    exit_i = None
+    cost = costs.entry_cost_dollars(contracts)
+
+    # Per-bar snapshots, so the equity path can follow a shrinking position.
+    rem_before = np.zeros(n)
+    rem_after = np.zeros(n)
+    real_after = np.zeros(n)
+    cost_after = np.zeros(n)
+
     for i in range(start + 1, n):
+        rem_before[i] = remaining
         adverse = (lo[i] - ent) if d > 0 else (ent - hi[i])
         favour = (hi[i] - ent) if d > 0 else (ent - lo[i])
         mae = min(mae, adverse)
         mfe = max(mfe, favour)
 
-        stop_hit = sig.stop_price is not None and (
-            lo[i] <= sig.stop_price if d > 0 else hi[i] >= sig.stop_price)
-        tgt_hit = sig.target_price is not None and (
-            hi[i] >= sig.target_price if d > 0 else lo[i] <= sig.target_price)
+        # 1. protective stop, first and always
+        if stop is not None and (lo[i] <= stop if d > 0 else hi[i] >= stop):
+            legs.append(ExitLeg(int(mins[i]), float(stop), remaining, "stop"))
+            realized_pts += (stop - ent) * d * remaining
+            cost += costs.exit_cost_dollars(contracts * remaining, True)
+            remaining = 0.0
+            exit_i = i
 
-        # Both inside one minute: we cannot tell the order from OHLC, so we
-        # assume the stop filled first. This systematically understates
-        # results, deliberately.
-        if stop_hit:
-            exit_i, exit_px, reason = i, sig.stop_price, "stop"
+        # 2. scale-out levels, nearest first
+        if exit_i is None:
+            while pending and r_ok and remaining > 1e-9:
+                frac, rmult = pending[0]
+                px = ent + d * rmult * risk
+                if not (hi[i] >= px if d > 0 else lo[i] <= px):
+                    break
+                take = min(float(frac), remaining)
+                legs.append(ExitLeg(int(mins[i]), float(px), take, "scale"))
+                realized_pts += (px - ent) * d * take
+                cost += costs.exit_cost_dollars(contracts * take, False)
+                remaining -= take
+                pending.pop(0)
+            if remaining <= 1e-9:
+                exit_i = i
+
+        # 3. final target
+        if exit_i is None and sig.target_price is not None and (
+                hi[i] >= sig.target_price if d > 0 else lo[i] <= sig.target_price):
+            legs.append(ExitLeg(int(mins[i]), float(sig.target_price), remaining, "target"))
+            realized_pts += (sig.target_price - ent) * d * remaining
+            cost += costs.exit_cost_dollars(contracts * remaining, False)
+            remaining = 0.0
+            exit_i = i
+
+        # 4. time stop
+        if exit_i is None and mins[i] >= deadline:
+            legs.append(ExitLeg(int(mins[i]), float(cl[i]), remaining, "time"))
+            realized_pts += (cl[i] - ent) * d * remaining
+            cost += costs.exit_cost_dollars(contracts * remaining, False)
+            remaining = 0.0
+            exit_i = i
+
+        rem_after[i] = remaining
+        real_after[i] = realized_pts
+        cost_after[i] = cost
+        if exit_i is not None:
             break
-        if tgt_hit:
-            exit_i, exit_px, reason = i, sig.target_price, "target"
-            break
-        if mins[i] >= deadline:
-            exit_i, exit_px, reason = i, cl[i], "time"
-            break
+
+        # 5. move the protective stop for the NEXT bar only
+        if r_ok:
+            peak_r = max(peak_r, favour / risk)
+            if sig.breakeven_at_r is not None and not be_armed and peak_r >= sig.breakeven_at_r:
+                stop = ent if stop is None else (max(stop, ent) if d > 0 else min(stop, ent))
+                be_armed = True
+            if (sig.trail_after_r is not None and sig.trail_distance_r is not None
+                    and peak_r >= sig.trail_after_r):
+                cand = ent + d * (peak_r - sig.trail_distance_r) * risk
+                stop = cand if stop is None else (max(stop, cand) if d > 0 else min(stop, cand))
 
     if exit_i is None:
-        exit_i, exit_px, reason = n - 1, cl[n - 1], "eod"
+        exit_i = n - 1
+        legs.append(ExitLeg(int(mins[exit_i]), float(cl[exit_i]), remaining, "eod"))
+        realized_pts += (cl[exit_i] - ent) * d * remaining
+        cost += costs.exit_cost_dollars(contracts * remaining, False)
+        remaining = 0.0
+        rem_after[exit_i] = 0.0
+        real_after[exit_i] = realized_pts
+        cost_after[exit_i] = cost
 
-    is_stop = reason == "stop"
-    gross_pts = (exit_px - ent) * d
+    # Blended exit: the leg fractions sum to one, so this is the size-weighted
+    # average fill and (exit_px - ent) * d reproduces the realised points.
+    exit_px = sum(leg.price * leg.fraction for leg in legs)
+    reason = legs[-1].reason if len(legs) == 1 else (
+        "scaled" if any(l.reason == "scale" for l in legs) else legs[-1].reason)
+    gross_pts = realized_pts
     gross_usd = gross_pts * pv * contracts
-    cost = costs.cost_dollars(contracts, is_stop)
     net = gross_usd - cost
-    risk = sig.risk_points if sig.risk_points else (
-        abs(ent - sig.stop_price) if sig.stop_price is not None else float("nan"))
 
     trade = Trade(
         date=session.date, year=session.year, direction=d,
         entry_minute=int(mins[start]), entry_price=float(ent),
-        exit_minute=int(mins[exit_i]), exit_price=float(exit_px),
+        exit_minute=int(legs[-1].minute), exit_price=float(exit_px),
         exit_reason=reason, contracts=contracts,
         gross_points=float(gross_pts), gross_dollars=float(gross_usd),
         cost_dollars=float(cost), net_dollars=float(net),
-        risk_points=float(risk) if risk else float("nan"),
-        r_multiple=float(gross_pts / risk) if risk else float("nan"),
+        risk_points=float(risk) if r_ok else float("nan"),
+        r_multiple=float(gross_pts / risk) if r_ok else float("nan"),
         mae_points=float(mae), mfe_points=float(mfe),
         bars_held=int(exit_i - start), meta=dict(sig.meta),
     )
+    if len(legs) > 1:
+        trade.meta["legs"] = [(l.minute, l.price, l.fraction, l.reason) for l in legs]
 
-    # Equity path: flat until entry, marked to market while open, flat at the
-    # realised figure afterwards. Costs are charged at entry so that the path
-    # never shows profit the account did not actually have.
+    # Equity path. While the position is open it is marked to market at the
+    # size actually held; the low mark uses the size at the START of the bar,
+    # since a scale-out inside the bar may happen after the adverse excursion.
+    for i in range(start + 1, exit_i + 1):
+        banked = real_after[i] * pv * contracts
+        held_close = rem_after[i] * (cl[i] - ent) * d * pv * contracts
+        eq_close[i] = banked + held_close - cost_after[i]
+        adverse_i = (lo[i] - ent) if d > 0 else (ent - hi[i])
+        held_low = rem_before[i] * adverse_i * pv * contracts
+        eq_low[i] = min(eq_close[i], real_after[i] * pv * contracts + held_low - cost_after[i])
     idx = np.arange(n)
-    open_mask = (idx > start) & (idx <= exit_i)
-    mark_close = (cl - ent) * d * pv * contracts - cost
-    worst = (lo - ent) * pv * contracts - cost if d > 0 else (ent - hi) * pv * contracts - cost
-    eq_close[open_mask] = mark_close[open_mask]
-    eq_low[open_mask] = worst[open_mask]
     eq_close[idx > exit_i] = net
     eq_low[idx > exit_i] = net
     eq_close[exit_i] = net
